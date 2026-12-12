@@ -11,6 +11,8 @@
 #   X87=0               sans x87sidecar
 #   GAME_MODE=0         sans le mode Jeu de macOS
 #   VIRTUAL_DESKTOP=WxH le jeu dans une fenêtre (bureau virtuel de Wine) de cette taille
+#                       (défaut pour Age of Empires 1 : 800x600, voir plus bas)
+#   FULLSCREEN=1        pas de bureau virtuel, même par défaut
 #   HIDE_ON_DEACTIVATE=0  le jeu plein écran ne se masque pas sur Cmd+Tab
 #   REAPPLY_GAMMA=0     ne pas réappliquer la luminosité du jeu au retour (Cmd+Tab)
 #   KEEP_DISPLAY=0      ne pas garder/restaurer le mode d'affichage du bureau
@@ -60,6 +62,13 @@ exe=$(game_exe "$id" "$folder") || die "$(game_field "$id" 3) introuvable dans $
 exe_name=$(basename "$exe")
 engine_installed || die "installez d'abord le moteur"
 load_settings
+# Age of Empires 1 en plein écran : « Impossible d'initialiser la résolution
+# graphique » (changement de mode DirectDraw refusé par winemac, test du
+# 2026-12-12). Dans un bureau virtuel de 800x600, il démarre avec les bonnes couleurs.
+case "$id" in
+  aoe1|aoe1-ror) [ "${FULLSCREEN:-0}" = 1 ] || VIRTUAL_DESKTOP=${VIRTUAL_DESKTOP:-800x600} ;;
+esac
+[ "${FULLSCREEN:-0}" = 1 ] && VIRTUAL_DESKTOP=
 log="$home/logs/$id.log"
 log_cap "$log"
 
