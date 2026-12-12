@@ -23,6 +23,7 @@ Repris et adapté (MIT) :
 - Wine : sources CrossOver 26.3 de CodeWeavers (LGPL).
 - Bibliothèques x86_64 du [modèle Sikarugir](https://github.com/Sikarugir-App/Template) : FreeType, GnuTLS et dépendances, SDL2, chacune sous sa licence.
 - [x87sidecar](https://github.com/athei/x87sidecar) d'athei, sous sa propre licence.
+- [cnc-ddraw](https://github.com/FunkyFr3sh/cnc-ddraw) de FunkyFr3sh (MIT) : DirectDraw mise à l'échelle (fenêtre, plein écran 4:3, étiré), téléchargé par `engine/kit/lib/display.sh` avec sa somme SHA-256.
 
 ## Jeux
 

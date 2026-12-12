@@ -3,6 +3,7 @@
 #
 #   install-engine.sh [archive.tar.xz]
 #   install-engine.sh --update-x87
+#   install-engine.sh --update-cnc-ddraw
 #
 # La base est notre Wine, construit depuis les sources par
 # engine/build/build-engine.sh (CrossOver 26.3 + engine/patches/wine). Il vient :
@@ -18,6 +19,7 @@
 set -euo pipefail
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 . "$kit/lib/dl-progress.sh"
+. "$kit/lib/display.sh"
 
 engine_version=$(cat "$kit/VERSION" 2>/dev/null || cat "$kit/../VERSION" 2>/dev/null || echo dev)
 # Renseignés quand une archive du moteur est publiée en release.
@@ -68,6 +70,11 @@ except Exception: pass' 2>/dev/null || true)
 mkdir -p "$downloads"
 trap 'rmdir "$downloads" 2>/dev/null || true' EXIT
 
+if [ "${1:-}" = --update-cnc-ddraw ]; then
+  engine_installed || die "le moteur n'est pas encore installé"
+  cncddraw_install "$engine"
+  exit 0
+fi
 if [ "${1:-}" = --update-x87 ]; then
   engine_installed || die "le moteur n'est pas encore installé"
   x87_install "$engine"
@@ -105,6 +112,9 @@ case "$archive" in "$downloads"/*) rm -f "$archive" ;; esac
 
 step "Installation de l'accélérateur x87"
 x87_install "$new"
+
+step "Installation de cnc-ddraw (affichage DirectDraw mis à l'échelle)"
+cncddraw_install "$new"
 
 step "Déclaration de Wine comme jeu (mode Jeu de macOS)"
 if [ -f "$kit/tools/gamemode-plist.py" ]; then

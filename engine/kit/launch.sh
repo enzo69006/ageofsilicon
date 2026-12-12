@@ -3,6 +3,7 @@
 #
 #   launch.sh play <id> <dossier du jeu> [arguments du jeu…]
 #   launch.sh stop                arrête tout ce qui tourne dans le préfixe
+#   launch.sh display-modes       modes d'affichage, une ligne id|libellé
 #
 # <id> : voir `games.sh list` (aoe1, aoe1-ror, aoe2, aoe2-tc).
 # Revient quand le jeu se ferme. Journal : $AOS_HOME/logs/<id>.log
@@ -10,12 +11,12 @@
 # Réglages ($AOS_HOME/settings.conf, NAME=value) :
 #   X87=0               sans x87sidecar
 #   GAME_MODE=0         sans le mode Jeu de macOS
-#   VIRTUAL_DESKTOP=WxH le jeu dans une fenêtre (bureau virtuel de Wine) de cette taille
-#                       (défaut pour Age of Empires 1 : 800x600, voir plus bas)
-#   FULLSCREEN=1        pas de bureau virtuel, même par défaut
+#   DISPLAY_MODE=…      window (défaut), fullscreen-43, fullscreen, fullscreen-int,
+#                       wine-desktop, wine-fullscreen : voir lib/display.sh
+#   VIRTUAL_DESKTOP=WxH taille de la fenêtre en mode wine-desktop (défaut 800x600)
 #   MUTE=1              sans son (le pilote CoreAudio de Wine n'est pas chargé :
 #                       ni DirectSound ni musique MIDI)
-#   HIDE_ON_DEACTIVATE=0  le jeu plein écran ne se masque pas sur Cmd+Tab (jamais masqué en fenêtre)
+#   HIDE_ON_DEACTIVATE=0  en mode wine-fullscreen, le jeu ne se masque pas sur Cmd+Tab
 #   REAPPLY_GAMMA=0     ne pas réappliquer la luminosité du jeu au retour (Cmd+Tab)
 #   KEEP_DISPLAY=0      ne pas garder/restaurer le mode d'affichage du bureau
 #
@@ -25,6 +26,7 @@ set -uo pipefail
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 . "$kit/games.sh"
 . "$kit/lib/game-bundle.sh"
+. "$kit/lib/display.sh"
 
 stop_all() {
   [ -x "$wineserver" ] || return 0
@@ -51,8 +53,9 @@ stop)
   step "Arrêté"
   exit 0
   ;;
+display-modes) display_modes; exit 0 ;;
 play) ;;
-*) die "usage : launch.sh play <id> <dossier du jeu> [arguments…] | stop" ;;
+*) die "usage : launch.sh play <id> <dossier du jeu> [arguments…] | stop | display-modes" ;;
 esac
 
 id=${2:-}; folder=${3:-}
@@ -64,13 +67,6 @@ exe=$(game_exe "$id" "$folder") || die "$(game_field "$id" 3) introuvable dans $
 exe_name=$(basename "$exe")
 engine_installed || die "installez d'abord le moteur"
 load_settings
-# Age of Empires 1 en plein écran : « Impossible d'initialiser la résolution
-# graphique » (changement de mode DirectDraw refusé par winemac, test du
-# 2026-12-12). Dans un bureau virtuel de 800x600, il démarre avec les bonnes couleurs.
-case "$id" in
-  aoe1|aoe1-ror) [ "${FULLSCREEN:-0}" = 1 ] || VIRTUAL_DESKTOP=${VIRTUAL_DESKTOP:-800x600} ;;
-esac
-[ "${FULLSCREEN:-0}" = 1 ] && VIRTUAL_DESKTOP=
 log="$home/logs/$id.log"
 log_cap "$log"
 
@@ -83,6 +79,10 @@ wine_env
 if [ "${MUTE:-0}" = 1 ]; then
   export WINEDLLOVERRIDES="$WINEDLLOVERRIDES;winecoreaudio.drv=d"
 fi
+
+# Affichage : cnc-ddraw (fenêtre / plein écran 4:3 / étiré) ou DirectDraw de Wine
+DISPLAY_USES_CNC=
+display_prepare "$exe"
 
 # Le chargeur de Wine dans un paquet d'app « jeu » : mode Jeu de macOS
 use_wine "$wine_loader"
@@ -101,9 +101,10 @@ fi
 
 # Patchs winemac (engine/patches/wine) : masquer le jeu plein écran sur Cmd+Tab,
 # réappliquer sa luminosité (gamma) à son retour
-# Pas dans une fenêtre (bureau virtuel) : la fenêtre se réduisait sur Cmd+Tab et
-# AoE1 restait noir et bloqué au retour (test du 2026-12-12).
-if [ -z "${VIRTUAL_DESKTOP:-}" ] && [ "${HIDE_ON_DEACTIVATE:-1}" != 0 ]; then
+# Seulement en plein écran Wine : en fenêtre (bureau virtuel ou cnc-ddraw), la
+# fenêtre se réduisait sur Cmd+Tab et AoE1 restait noir et bloqué au retour
+# (test du 2026-12-12).
+if [ "${DISPLAY_MODE:-window}" = wine-fullscreen ] && [ "${HIDE_ON_DEACTIVATE:-1}" != 0 ]; then
   export SIL_HIDE_ON_DEACTIVATE=1
 else
   unset SIL_HIDE_ON_DEACTIVATE
@@ -115,7 +116,7 @@ export WINE_LARGE_ADDRESS_AWARE=1
 # Mode d'affichage : Wine change la résolution pour ces jeux (800x600,
 # 1024x768…) et ne la remet pas toujours en place après un plantage. On garde
 # le mode du bureau (sans le changer) et on le remet à la fin.
-if [ "${KEEP_DISPLAY:-1}" != 0 ] && [ -z "${VIRTUAL_DESKTOP:-}" ] && [ -x "$displaymode_tool" ]; then
+if [ "${KEEP_DISPLAY:-1}" != 0 ] && [ "${DISPLAY_MODE:-window}" = wine-fullscreen ] && [ -x "$displaymode_tool" ]; then
   read -r dw dh _ < <("$displaymode_tool" current 2>/dev/null || true)
   if [ -n "${dw:-}" ] && [ -n "${dh:-}" ]; then
     SIL_KEEP_UNSCALED=2 "$displaymode_tool" "$dw" "$dh" $$ >> "$home/logs/displaymode.log" 2>&1 &
@@ -133,7 +134,7 @@ cmd+=("$exe" "$@")
 step "Lancement de $name"
 {
   printf '\n=== %s — %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$name"
-  printf 'exe=%s\nx87=%s gamemode=%s desktop=%s son=%s\n' "$exe" "${X87_SIDECAR_PROGRAMS:-off}" "${WINELOADER:+on}" "${VIRTUAL_DESKTOP:-plein écran}" "$([ "${MUTE:-0}" = 1 ] && echo coupé || echo oui)"
+  printf 'exe=%s\nx87=%s gamemode=%s affichage=%s son=%s\n' "$exe" "${X87_SIDECAR_PROGRAMS:-off}" "${WINELOADER:+on}" "${DISPLAY_MODE:-window}${VIRTUAL_DESKTOP:+ $VIRTUAL_DESKTOP}" "$([ "${MUTE:-0}" = 1 ] && echo coupé || echo oui)"
 } >> "$log"
 # Les jeux de cette époque cherchent leurs fichiers dans le dossier courant
 cd "$(dirname "$exe")" || die "dossier du jeu inaccessible : $(dirname "$exe")"

@@ -37,10 +37,30 @@ final class AppModel {
         }
     }
 
+    /// Modes d'affichage proposés par le moteur (`launch.sh display-modes` : id|libellé).
+    var displayModes: [(id: String, label: String)] = []
+
+    /// Mode d'affichage choisi (réglage DISPLAY_MODE du moteur).
+    var displayMode = "window" {
+        didSet {
+            guard displayMode != oldValue else { return }
+            _ = EngineBridge.output("settings.sh", ["set", "DISPLAY_MODE", displayMode])
+        }
+    }
+
     init() {
         reloadGames()
         muted = EngineBridge.output("settings.sh", ["get", "MUTE"])?
             .trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+        displayModes = (EngineBridge.output("launch.sh", ["display-modes"]) ?? "")
+            .split(separator: "\n")
+            .compactMap { line in
+                let f = line.split(separator: "|", maxSplits: 1).map(String.init)
+                return f.count == 2 ? (id: f[0], label: f[1]) : nil
+            }
+        let saved = EngineBridge.output("settings.sh", ["get", "DISPLAY_MODE"])?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if displayModes.contains(where: { $0.id == saved }) { displayMode = saved }
     }
 
     func reloadGames() {

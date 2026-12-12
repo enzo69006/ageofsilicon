@@ -70,6 +70,13 @@ struct GameDetailView: View {
                     .textSelection(.enabled)
                     .foregroundStyle(model.folder(for: game) == nil ? .secondary : .primary)
             }
+            Picker("Affichage", selection: Binding(get: { model.displayMode }, set: { model.displayMode = $0 })) {
+                ForEach(model.displayModes, id: \.id) { mode in
+                    Text(mode.label).tag(mode.id)
+                }
+            }
+            .frame(maxWidth: 420)
+            .help("Pris en compte au prochain lancement du jeu")
             Toggle("Couper le son du jeu", isOn: Binding(get: { model.muted }, set: { model.muted = $0 }))
                 .help("Pris en compte au prochain lancement du jeu")
             HStack {

@@ -15,7 +15,8 @@ Le moteur ne dépend pas de l'app : tout s'utilise en ligne de commande. L'app n
 | `build/apply-patches.sh` | applique `patches/wine/series` à un arbre Wine ; `--check` pour vérifier seulement |
 | `build/pack-engine.sh` | emballe le Wine compilé dans `dist/ageofsilicon-engine-<version>.tar.xz` |
 | `patches/wine/` | nos patchs Wine (LGPL) et leur ordre (`series`) |
-| `kit/` | les scripts que l'app lance : `games.sh`, `install-engine.sh`, `setup-prefix.sh`, `launch.sh`, `lib/` |
+| `kit/` | les scripts que l'app lance : `games.sh`, `install-engine.sh`, `setup-prefix.sh`, `launch.sh`, `settings.sh`, `lib/` |
+| `kit/lib/display.sh` | affichage : cnc-ddraw (fenêtre, plein écran 4:3, étiré, pixels nets) ou DirectDraw de Wine |
 | `tools/` | sources des outils natifs : `displaymode.swift` (garde et remet le mode d'affichage du bureau), `x87-bundle.c` (x87sidecar + mode Jeu), `gamemode-plist.py` |
 | `make-kit.sh` | assemble le kit : scripts + outils compilés |
 
