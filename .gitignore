@@ -1,0 +1,11 @@
+# sorties de build
+.build/
+dist/
+*.app
+
+# macOS
+.DS_Store
+._*
+
+# Python
+__pycache__/
