@@ -22,7 +22,6 @@ final class AppModel {
     var games: [Game] = []
     var selection: Game.ID?
     var engineInstalled = EngineBridge.engineInstalled
-    /// Étape en cours (ligne « ==> » du moteur) ; nil quand rien ne tourne.
     var progress: String?
     var error: String?
     var log: [String] = []
@@ -30,7 +29,19 @@ final class AppModel {
 
     private let defaults = UserDefaults.standard
 
-    init() { reloadGames() }
+    /// Son du jeu coupé (réglage MUTE du moteur, lu et écrit par settings.sh).
+    var muted = false {
+        didSet {
+            guard muted != oldValue else { return }
+            _ = EngineBridge.output("settings.sh", ["set", "MUTE", muted ? "1" : "0"])
+        }
+    }
+
+    init() {
+        reloadGames()
+        muted = EngineBridge.output("settings.sh", ["get", "MUTE"])?
+            .trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+    }
 
     func reloadGames() {
         let out = EngineBridge.output("games.sh", ["list"]) ?? ""
@@ -39,7 +50,6 @@ final class AppModel {
         engineInstalled = EngineBridge.engineInstalled
     }
 
-    // MARK: dossiers des jeux (choisis par le joueur, gardés dans les préférences)
 
     func folder(for game: Game) -> URL? {
         defaults.string(forKey: "folder.\(game.id)").map { URL(fileURLWithPath: $0, isDirectory: true) }
@@ -53,11 +63,9 @@ final class AppModel {
         panel.message = "Choisissez le dossier d'installation de \(game.name) (celui qui contient \(game.executable))"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         defaults.set(url.path, forKey: "folder.\(game.id)")
-        // relit l'état (l'interface observe aussi selection)
         selection = game.id
     }
 
-    // MARK: actions du moteur
 
     var isBusy: Bool { running != nil }
 

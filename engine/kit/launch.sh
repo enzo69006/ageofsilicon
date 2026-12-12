@@ -13,7 +13,9 @@
 #   VIRTUAL_DESKTOP=WxH le jeu dans une fenêtre (bureau virtuel de Wine) de cette taille
 #                       (défaut pour Age of Empires 1 : 800x600, voir plus bas)
 #   FULLSCREEN=1        pas de bureau virtuel, même par défaut
-#   HIDE_ON_DEACTIVATE=0  le jeu plein écran ne se masque pas sur Cmd+Tab
+#   MUTE=1              sans son (le pilote CoreAudio de Wine n'est pas chargé :
+#                       ni DirectSound ni musique MIDI)
+#   HIDE_ON_DEACTIVATE=0  le jeu plein écran ne se masque pas sur Cmd+Tab (jamais masqué en fenêtre)
 #   REAPPLY_GAMMA=0     ne pas réappliquer la luminosité du jeu au retour (Cmd+Tab)
 #   KEEP_DISPLAY=0      ne pas garder/restaurer le mode d'affichage du bureau
 #
@@ -78,6 +80,9 @@ stop_all
 restore_display
 [ -f "$prefix/system.reg" ] || "$kit/setup-prefix.sh" init || exit 1
 wine_env
+if [ "${MUTE:-0}" = 1 ]; then
+  export WINEDLLOVERRIDES="$WINEDLLOVERRIDES;winecoreaudio.drv=d"
+fi
 
 # Le chargeur de Wine dans un paquet d'app « jeu » : mode Jeu de macOS
 use_wine "$wine_loader"
@@ -96,7 +101,13 @@ fi
 
 # Patchs winemac (engine/patches/wine) : masquer le jeu plein écran sur Cmd+Tab,
 # réappliquer sa luminosité (gamma) à son retour
-[ "${HIDE_ON_DEACTIVATE:-1}" != 0 ] && export SIL_HIDE_ON_DEACTIVATE=1
+# Pas dans une fenêtre (bureau virtuel) : la fenêtre se réduisait sur Cmd+Tab et
+# AoE1 restait noir et bloqué au retour (test du 2026-12-12).
+if [ -z "${VIRTUAL_DESKTOP:-}" ] && [ "${HIDE_ON_DEACTIVATE:-1}" != 0 ]; then
+  export SIL_HIDE_ON_DEACTIVATE=1
+else
+  unset SIL_HIDE_ON_DEACTIVATE
+fi
 [ "${REAPPLY_GAMMA:-1}" != 0 ] && export SIL_REAPPLY_GAMMA=1
 # grands espaces d'adressage pour les exécutables 32 bits
 export WINE_LARGE_ADDRESS_AWARE=1
@@ -122,7 +133,7 @@ cmd+=("$exe" "$@")
 step "Lancement de $name"
 {
   printf '\n=== %s — %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$name"
-  printf 'exe=%s\nx87=%s gamemode=%s desktop=%s\n' "$exe" "${X87_SIDECAR_PROGRAMS:-off}" "${WINELOADER:+on}" "${VIRTUAL_DESKTOP:-plein écran}"
+  printf 'exe=%s\nx87=%s gamemode=%s desktop=%s son=%s\n' "$exe" "${X87_SIDECAR_PROGRAMS:-off}" "${WINELOADER:+on}" "${VIRTUAL_DESKTOP:-plein écran}" "$([ "${MUTE:-0}" = 1 ] && echo coupé || echo oui)"
 } >> "$log"
 # Les jeux de cette époque cherchent leurs fichiers dans le dossier courant
 cd "$(dirname "$exe")" || die "dossier du jeu inaccessible : $(dirname "$exe")"

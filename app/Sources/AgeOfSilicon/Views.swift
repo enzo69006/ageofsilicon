@@ -70,6 +70,8 @@ struct GameDetailView: View {
                     .textSelection(.enabled)
                     .foregroundStyle(model.folder(for: game) == nil ? .secondary : .primary)
             }
+            Toggle("Couper le son du jeu", isOn: Binding(get: { model.muted }, set: { model.muted = $0 }))
+                .help("Pris en compte au prochain lancement du jeu")
             HStack {
                 Button("Choisir le dossier…") { model.chooseFolder(for: game) }
                 Button("Jouer") { model.play(game) }

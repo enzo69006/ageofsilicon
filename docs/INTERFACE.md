@@ -31,10 +31,11 @@ Code de sortie 0 : succès. Autre : échec (le message est dans la dernière lig
 | `setup-prefix.sh init\|update\|reset` | préfixe Wine `$AOS_HOME/prefix` |
 | `launch.sh play <id> <dossier> [args…]` | lance le jeu ; revient quand il se ferme |
 | `launch.sh stop` | arrête tout ce qui tourne dans le préfixe |
+| `settings.sh get\|set\|unset <NOM> [valeur]` | lit ou écrit un réglage du joueur (ex. `MUTE=1`) |
 
 ## Réglages
 
-`$AOS_HOME/settings.conf`, lignes `NOM=valeur` (noms en majuscules), lu par `launch.sh` : voir l'en-tête de [engine/kit/launch.sh](../engine/kit/launch.sh).
+`$AOS_HOME/settings.conf`, lignes `NOM=valeur` (noms en majuscules), lu par `launch.sh`. L'app passe par `settings.sh` et n'écrit jamais ce fichier elle-même. Liste des réglages : voir l'en-tête de [engine/kit/launch.sh](../engine/kit/launch.sh).
 
 ## Ce qui reste du côté du moteur
 
