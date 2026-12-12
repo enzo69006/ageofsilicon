@@ -66,13 +66,19 @@ final class AppModel {
     func reloadGames() {
         let out = EngineBridge.output("games.sh", ["list"]) ?? ""
         games = out.split(separator: "\n").compactMap { Game(line: String($0)) }
+        for g in games {
+            if let p = defaults.string(forKey: "folder.\(g.id)") { folderPaths[g.id] = p }
+        }
         if selection == nil { selection = games.first?.id }
         engineInstalled = EngineBridge.engineInstalled
     }
 
 
+    /// Dossiers des jeux choisis par le joueur (id du jeu → chemin), gardés dans les préférences.
+    var folderPaths: [String: String] = [:]
+
     func folder(for game: Game) -> URL? {
-        defaults.string(forKey: "folder.\(game.id)").map { URL(fileURLWithPath: $0, isDirectory: true) }
+        folderPaths[game.id].map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
     func chooseFolder(for game: Game) {
@@ -83,6 +89,7 @@ final class AppModel {
         panel.message = "Choisissez le dossier d'installation de \(game.name) (celui qui contient \(game.executable))"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         defaults.set(url.path, forKey: "folder.\(game.id)")
+        folderPaths[game.id] = url.path
         selection = game.id
     }
 

@@ -8,7 +8,9 @@ struct AgeOfSiliconApp: App {
         WindowGroup("Age of Silicon") {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 760, minHeight: 520)
+                .frame(minWidth: 980, minHeight: 680)
         }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1200, height: 820)
     }
 }

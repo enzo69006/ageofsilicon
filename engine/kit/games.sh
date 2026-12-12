@@ -11,7 +11,7 @@ set -euo pipefail
 # id|nom|exécutable (nom Windows, casse ignorée)|état
 catalog() {
   cat <<'EOF'
-aoe1|Age of Empires|EMPIRES.EXE|menu OK (fenêtre 800x600)
+aoe1|Age of Empires|EMPIRES.EXE|menu OK, partie à tester
 aoe1-ror|Age of Empires : The Rise of Rome|EMPIRESX.EXE|prévu
 aoe2|Age of Empires II : The Age of Kings|EMPIRES2.EXE|prévu
 aoe2-tc|Age of Empires II : The Conquerors|age2_x1.exe|prévu

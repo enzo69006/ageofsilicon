@@ -1,13 +1,6 @@
 import Foundation
 
-/// Le seul point de contact entre l'app et le moteur (docs/INTERFACE.md) :
-/// l'app lance les scripts du kit embarqué (`Contents/Resources/kit`) avec
-/// `/bin/bash` et lit leur sortie ligne par ligne.
-///   - `==> texte`   : étape de progression
-///   - `ERROR: texte` : erreur à montrer au joueur
-/// L'app ne connaît ni Wine ni le préfixe : tout passe par ces scripts.
 enum EngineBridge {
-    /// Le kit : celui de l'app, ou `AOS_KIT` (développement : `engine/kit`).
     static var kit: URL {
         if let dev = ProcessInfo.processInfo.environment["AOS_KIT"], !dev.isEmpty {
             return URL(fileURLWithPath: dev, isDirectory: true)
@@ -15,7 +8,6 @@ enum EngineBridge {
         return Bundle.main.resourceURL!.appendingPathComponent("kit", isDirectory: true)
     }
 
-    /// Le dossier de données du moteur (même règle que engine/kit/lib/common.sh).
     static var home: URL {
         if let h = ProcessInfo.processInfo.environment["AOS_HOME"], !h.isEmpty {
             return URL(fileURLWithPath: h, isDirectory: true)
@@ -35,8 +27,6 @@ enum EngineBridge {
         case line(String)
     }
 
-    /// Lance `<kit>/<script> args…` ; `onEvent` est appelé sur le fil principal
-    /// pour chaque ligne, `done` avec le code de sortie.
     @discardableResult
     static func run(_ script: String, _ args: [String],
                     onEvent: @escaping @MainActor (Event) -> Void,
@@ -87,7 +77,6 @@ enum EngineBridge {
         return p
     }
 
-    /// Lance un script et rend toute sa sortie (pour `games.sh list`).
     static func output(_ script: String, _ args: [String]) -> String? {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -103,7 +92,6 @@ enum EngineBridge {
     }
 }
 
-/// Découpe un flux d'octets en lignes complètes (une ligne peut arriver en deux morceaux).
 private final class LineBuffer: @unchecked Sendable {
     private var pending = Data()
     private let lock = NSLock()
