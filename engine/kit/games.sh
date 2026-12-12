@@ -5,16 +5,17 @@
 #   games.sh find <id> <dossier>  chemin de l'exécutable du jeu dans ce dossier
 #
 # Une source unique : l'app lit `games.sh list` plutôt que de recopier la liste.
-# État : « prévu » tant que le jeu n'a pas été vérifié de bout en bout sur ce moteur.
+# État (affiché par l'app, en anglais) : « Planned » tant que le jeu n'a pas été
+# vérifié de bout en bout sur ce moteur.
 set -euo pipefail
 
 # id|nom|exécutable (nom Windows, casse ignorée)|état
 catalog() {
   cat <<'EOF'
-aoe1|Age of Empires|EMPIRES.EXE|menu OK, partie à tester
-aoe1-ror|Age of Empires : The Rise of Rome|EMPIRESX.EXE|prévu
-aoe2|Age of Empires II : The Age of Kings|EMPIRES2.EXE|prévu
-aoe2-tc|Age of Empires II : The Conquerors|age2_x1.exe|prévu
+aoe1|Age of Empires|EMPIRES.EXE|Menu works · gameplay untested
+aoe1-ror|Age of Empires: The Rise of Rome|EMPIRESX.EXE|Planned
+aoe2|Age of Empires II: The Age of Kings|EMPIRES2.EXE|Planned
+aoe2-tc|Age of Empires II: The Conquerors|age2_x1.exe|Planned
 EOF
 }
 

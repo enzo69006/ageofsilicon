@@ -14,7 +14,8 @@ enum Theme {
     static let online = Color(red: 0.30, green: 0.85, blue: 0.45)
 }
 
-/// Présentation d'un jeu (purement visuelle, côté app) : année, code, couleurs, symbole.
+/// Présentation d'un jeu (purement visuelle, côté app) : année, code, couleurs, symbole
+/// (repli quand le moteur ne trouve pas d'écran-titre dans les fichiers du jeu).
 /// Le catalogue lui-même vient du moteur (`games.sh list`).
 struct GameArt {
     let year: String
@@ -73,7 +74,7 @@ struct ContentView: View {
         }
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
-        .alert("Erreur", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+        .alert("Error", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) { model.error = nil }
         } message: {
             Text(model.error ?? "")
@@ -93,7 +94,7 @@ struct SideBar: View {
             .padding(.top, 44)
             SideIcon(symbol: "house", active: !showLog) { showLog = false }
             SideIcon(symbol: "list.bullet.rectangle", active: showLog) { showLog.toggle() }
-                .help("Journal du moteur")
+                .help("Engine log")
             Spacer()
         }
         .frame(width: 64)
@@ -145,7 +146,7 @@ struct TopBar: View {
             } label: {
                 HStack(spacing: 6) {
                     Circle().fill(model.engineInstalled ? Theme.online : .orange).frame(width: 7, height: 7)
-                    Text(model.engineInstalled ? "Moteur installé" : "Installer le moteur")
+                    Text(model.engineInstalled ? "Engine installed" : "Install engine")
                         .font(.system(size: 12, weight: .medium))
                 }
                 .padding(.horizontal, 12).padding(.vertical, 6)
@@ -154,7 +155,7 @@ struct TopBar: View {
             }
             .buttonStyle(.plain)
             .disabled(model.isBusy)
-            .help(model.engineInstalled ? "Réinstaller le moteur à partir d'une archive" : "Installer le moteur")
+            .help(model.engineInstalled ? "Reinstall the engine from an archive" : "Install the engine")
         }
         .padding(.horizontal, 32)
         .frame(height: 56)
@@ -185,17 +186,17 @@ struct Header: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Bon retour").font(.system(size: 30, weight: .bold))
-                    Text("Choisis un jeu et lance la partie")
+                    Text("Welcome back").font(.system(size: 30, weight: .bold))
+                    Text("Choose a game and start playing")
                         .font(.system(size: 14)).foregroundStyle(Theme.textSecondary)
                 }
                 Spacer()
                 HStack(spacing: 0) {
-                    Stat(value: "\(configured)/\(model.games.count)", label: "JEUX PRÊTS")
+                    Stat(value: "\(configured)/\(model.games.count)", label: "GAMES READY")
                     Divider().frame(height: 34).overlay(Theme.stroke)
-                    Stat(value: model.engineInstalled ? "OK" : "—", label: "MOTEUR")
+                    Stat(value: model.engineInstalled ? "OK" : "—", label: "ENGINE")
                     Divider().frame(height: 34).overlay(Theme.stroke)
-                    Stat(value: model.muted ? "Coupé" : "On", label: "SON")
+                    Stat(value: model.muted ? "Off" : "On", label: "SOUND")
                 }
             }
             Rectangle().fill(Theme.stroke).frame(height: 1)
@@ -224,12 +225,12 @@ struct GamesSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Jeux").font(.system(size: 19, weight: .semibold))
+                Text("Games").font(.system(size: 19, weight: .semibold))
                 Spacer()
-                Text("\(model.games.count) disponibles").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                Text("\(model.games.count) available").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
             }
             if model.games.isEmpty {
-                Text("Le catalogue du moteur est vide ou introuvable.")
+                Text("The engine's game catalog is empty or missing.")
                     .foregroundStyle(Theme.textSecondary)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 260), spacing: 16)], spacing: 16) {
@@ -246,6 +247,7 @@ struct GamesSection: View {
 }
 
 struct GameCard: View {
+    @Environment(AppModel.self) private var model
     let game: Game
     let selected: Bool
     let ready: Bool
@@ -256,18 +258,26 @@ struct GameCard: View {
         let art = GameArt.of(game.id)
         Button(action: action) {
             ZStack(alignment: .bottomLeading) {
-                LinearGradient(colors: art.colors, startPoint: .topTrailing, endPoint: .bottomLeading)
-                Image(systemName: art.symbol)
-                    .font(.system(size: 120, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.10))
-                    .rotationEffect(.degrees(-8))
-                    .offset(x: 70, y: -70)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom)
+                if let cover = model.covers[game.id] {
+                    // écran-titre du jeu installé (moteur : covers.sh)
+                    // (en overlay : l'image remplit la carte sans changer sa taille)
+                    Color.black
+                        .overlay(Image(nsImage: cover).resizable().scaledToFill())
+                        .clipped()
+                } else {
+                    LinearGradient(colors: art.colors, startPoint: .topTrailing, endPoint: .bottomLeading)
+                    Image(systemName: art.symbol)
+                        .font(.system(size: 120, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.10))
+                        .rotationEffect(.degrees(-8))
+                        .offset(x: 70, y: -70)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
+                LinearGradient(colors: [.clear, .black.opacity(0.92)], startPoint: UnitPoint(x: 0.5, y: 0.35), endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(art.year).font(.system(size: 11, weight: .bold)).tracking(2).foregroundStyle(.white.opacity(0.5))
-                    Text(game.name.replacingOccurrences(of: "Age of Empires II : ", with: "")
-                                  .replacingOccurrences(of: "Age of Empires : ", with: ""))
+                    Text(game.name.replacingOccurrences(of: "Age of Empires II: ", with: "")
+                                  .replacingOccurrences(of: "Age of Empires: ", with: ""))
                         .font(.system(size: 17, weight: .bold))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
@@ -275,7 +285,7 @@ struct GameCard: View {
                     Rectangle().fill(.white.opacity(0.08)).frame(height: 1).padding(.vertical, 8)
                     HStack {
                         Circle().fill(ready ? Theme.online : Theme.textTertiary).frame(width: 7, height: 7)
-                        Text(ready ? "Prêt" : "Dossier à choisir").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                        Text(ready ? "Ready" : "Choose folder").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
                         Spacer()
                         Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
                     }
@@ -289,6 +299,7 @@ struct GameCard: View {
             .scaleEffect(hover ? 1.02 : 1)
             .shadow(color: .black.opacity(hover ? 0.5 : 0), radius: 12, y: 6)
             .animation(.easeOut(duration: 0.15), value: hover)
+            .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
@@ -310,17 +321,17 @@ struct GamePanel: View {
                 Text(game.status).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
             }
             VStack(spacing: 8) {
-                Row(label: "DOSSIER") {
-                    Text(model.folder(for: game)?.path ?? "Aucun dossier choisi (\(game.executable))")
+                Row(label: "FOLDER") {
+                    Text(model.folder(for: game)?.path ?? "No folder chosen (\(game.executable))")
                         .font(.system(size: 13))
                         .foregroundStyle(model.folder(for: game) == nil ? Theme.textTertiary : .white)
                         .lineLimit(1).truncationMode(.middle)
                         .textSelection(.enabled)
                     Spacer()
-                    Button("Choisir…") { model.chooseFolder(for: game) }
+                    Button("Choose…") { model.chooseFolder(for: game) }
                         .buttonStyle(GhostButton())
                 }
-                Row(label: "AFFICHAGE") {
+                Row(label: "DISPLAY") {
                     Menu {
                         ForEach(model.displayModes, id: \.id) { mode in
                             Button(mode.label) { model.displayMode = mode.id }
@@ -336,8 +347,8 @@ struct GamePanel: View {
                     .fixedSize()
                     Spacer()
                 }
-                Row(label: "SON") {
-                    Text(model.muted ? "Coupé" : "Activé").font(.system(size: 13))
+                Row(label: "SOUND") {
+                    Text(model.muted ? "Muted" : "On").font(.system(size: 13))
                     Spacer()
                     Toggle("", isOn: Binding(get: { !model.muted }, set: { model.muted = !$0 }))
                         .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
@@ -347,16 +358,16 @@ struct GamePanel: View {
                 Button {
                     model.play(game)
                 } label: {
-                    Label("JOUER", systemImage: "play.fill")
+                    Label("PLAY", systemImage: "play.fill")
                 }
                 .buttonStyle(PlayButton())
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.engineInstalled || model.isBusy)
                 if model.isBusy {
-                    Button("Arrêter") { model.stop() }.buttonStyle(GhostButton())
+                    Button("Stop") { model.stop() }.buttonStyle(GhostButton())
                 }
                 Spacer()
-                Text("Les réglages comptent au prochain lancement")
+                Text("Settings apply the next time the game starts")
                     .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
             }
         }
@@ -409,7 +420,7 @@ struct LogView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Journal").font(.system(size: 19, weight: .semibold))
+            Text("Log").font(.system(size: 19, weight: .semibold))
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {

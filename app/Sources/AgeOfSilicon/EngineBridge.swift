@@ -70,7 +70,7 @@ enum EngineBridge {
             try p.run()
         } catch {
             Task { @MainActor in
-                onEvent(.error("impossible de lancer \(script) : \(error.localizedDescription)"))
+                onEvent(.error("could not start \(script): \(error.localizedDescription)"))
                 done(-1)
             }
         }

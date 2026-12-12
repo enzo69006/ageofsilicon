@@ -20,15 +20,15 @@ cncddraw_version=v7.1.0.0
 cncddraw_sha=0b13ab89a64c9918189b1dadd449ef6ed3cb3b7b19cabd96d8adbd95505bb908
 cncddraw_url="https://github.com/FunkyFr3sh/cnc-ddraw/releases/download/$cncddraw_version/cnc-ddraw.zip"
 
-# id|libellé : la liste que l'app affiche (`launch.sh display-modes`)
+# id|libellé : la liste que l'app affiche (`launch.sh display-modes`), en anglais comme l'app
 display_modes() {
   cat <<'EOF'
-window|Fenêtre
-fullscreen-43|Plein écran 4:3 (bandes noires)
-fullscreen|Plein écran étiré (widescreen)
-fullscreen-int|Plein écran pixels nets (échelle entière)
-wine-desktop|Fenêtre Wine 800x600 (sans cnc-ddraw)
-wine-fullscreen|Plein écran Wine (sans cnc-ddraw)
+window|Windowed
+fullscreen-43|Fullscreen 4:3 (black bars)
+fullscreen|Fullscreen stretched (widescreen)
+fullscreen-int|Fullscreen pixel-perfect (integer scaling)
+wine-desktop|Wine window 800x600 (no cnc-ddraw)
+wine-fullscreen|Wine fullscreen (no cnc-ddraw)
 EOF
 }
 

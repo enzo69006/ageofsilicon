@@ -17,7 +17,7 @@ step "Copie des scripts du moteur"
 rm -rf "$out"; mkdir -p "$out/tools" "$build"
 ditto "$engine_dir/kit" "$out"
 cp "$engine_dir/VERSION" "$out/VERSION"
-cp "$engine_dir/tools/gamemode-plist.py" "$out/tools/"
+cp "$engine_dir/tools/gamemode-plist.py" "$engine_dir/tools/drs-image.py" "$out/tools/"
 
 step "Compilation de displaymode (mode d'affichage du bureau)"
 swiftc -O -target arm64-apple-macos14.0 -o "$out/tools/displaymode" "$engine_dir/tools/displaymode.swift" \

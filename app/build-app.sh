@@ -1,11 +1,4 @@
 #!/bin/bash
-# Construit « Age of Silicon.app » dans dist/.
-#
-# L'app ne compile rien du moteur elle-même : elle demande au moteur son kit
-# (engine/make-kit.sh) et l'embarque tel quel dans Contents/Resources/kit.
-# Voir docs/INTERFACE.md.
-#
-#   app/build-app.sh
 set -euo pipefail
 app_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 root=$(cd -- "$app_dir/.." && pwd)
@@ -49,4 +42,10 @@ EOF
 find "$app" -name '.DS_Store' -delete
 xattr -cr "$app"
 codesign -fs "${AOS_SIGN_IDENTITY:--}" --deep "$app" 2>/dev/null
+# Signature ad hoc : macOS lie les autorisations (accès au Bureau, etc.) à
+# l'exigence désignée ; par défaut c'est l'empreinte du build, et chaque build
+# redemandait. On la remplace par l'identifiant de l'app (repris de Siliconium).
+if [ -z "${AOS_SIGN_IDENTITY:-}" ]; then
+  codesign -fs - -r='designated => identifier "io.github.ageofsilicon"' "$app" 2>/dev/null
+fi
 step "Construit : $app ($(du -sh "$app" | cut -f1))"

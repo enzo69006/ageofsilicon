@@ -31,6 +31,7 @@ Code de sortie 0 : succès. Autre : échec (le message est dans la dernière lig
 | `setup-prefix.sh init\|update\|reset` | préfixe Wine `$AOS_HOME/prefix` |
 | `launch.sh play <id> <dossier> [args…]` | lance le jeu ; revient quand il se ferme |
 | `launch.sh stop` | arrête tout ce qui tourne dans le préfixe |
+| `covers.sh <id> <dossier>` | extrait l'écran-titre du jeu installé en JPEG dans `$AOS_HOME/cache/covers/` et affiche son chemin ; code 3 = pas de couverture connue |
 | `launch.sh display-modes` | modes d'affichage, une ligne `id\|libellé` (réglage `DISPLAY_MODE`) |
 | `settings.sh get\|set\|unset <NOM> [valeur]` | lit ou écrit un réglage du joueur (ex. `MUTE=1`) |
 

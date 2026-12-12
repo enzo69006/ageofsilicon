@@ -71,6 +71,22 @@ final class AppModel {
         }
         if selection == nil { selection = games.first?.id }
         engineInstalled = EngineBridge.engineInstalled
+        for g in games { loadCover(for: g) }
+    }
+
+    // MARK: couvertures (extraites par le moteur des fichiers du jeu : covers.sh)
+
+    var covers: [String: NSImage] = [:]
+
+    func loadCover(for game: Game) {
+        guard let folder = folderPaths[game.id] else { return }
+        let id = game.id
+        Task.detached {
+            guard let path = EngineBridge.output("covers.sh", [id, folder])?
+                .trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty,
+                  let image = NSImage(contentsOfFile: path) else { return }
+            await MainActor.run { self.covers[id] = image }
+        }
     }
 
 
@@ -86,10 +102,11 @@ final class AppModel {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.message = "Choisissez le dossier d'installation de \(game.name) (celui qui contient \(game.executable))"
+        panel.message = "Choose the install folder of \(game.name) (the one containing \(game.executable))"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         defaults.set(url.path, forKey: "folder.\(game.id)")
         folderPaths[game.id] = url.path
+        loadCover(for: game)
         selection = game.id
     }
 
@@ -100,21 +117,21 @@ final class AppModel {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
-        panel.message = "Choisissez l'archive du moteur (ageofsilicon-engine-<version>.tar.xz), ou Annuler pour la télécharger"
+        panel.message = "Choose the engine archive (ageofsilicon-engine-<version>.tar.xz), or Cancel to download it"
         let args: [String] = panel.runModal() == .OK ? [panel.url!.path] : []
-        run("install-engine.sh", args, title: "Installation du moteur") { [weak self] _ in
+        run("install-engine.sh", args, title: "Installing the engine") { [weak self] _ in
             self?.engineInstalled = EngineBridge.engineInstalled
         }
     }
 
     func play(_ game: Game) {
         guard let folder = folder(for: game) else { chooseFolder(for: game); return }
-        run("launch.sh", ["play", game.id, folder.path], title: "Lancement de \(game.name)")
+        run("launch.sh", ["play", game.id, folder.path], title: "Starting \(game.name)")
     }
 
     func stop() {
         running?.terminate()
-        run("launch.sh", ["stop"], title: "Arrêt")
+        run("launch.sh", ["stop"], title: "Stopping")
     }
 
     private func run(_ script: String, _ args: [String], title: String,
@@ -134,7 +151,7 @@ final class AppModel {
             guard let self else { return }
             if self.running?.isRunning == false { self.running = nil }
             self.progress = nil
-            if status != 0 && self.error == nil { self.error = "\(script) s'est arrêté (code \(status))" }
+            if status != 0 && self.error == nil { self.error = "\(script) stopped (code \(status))" }
             done?(status)
         })
         if script != "launch.sh" || args.first == "play" { running = p }
