@@ -362,7 +362,9 @@ struct GamePanel: View {
                     Spacer()
                 }
                 Row(label: "FPS") {
-                    Text(model.showFPS ? "Counter shown in game (top right)" : "Hidden")
+                    Text(model.showFPS ? (model.renderer == "d3d9" ? "Counter shown in game (top right)"
+                                                                 : "Counter only works with Vulkan")
+                                       : "Hidden")
                         .font(.system(size: 13))
                     Spacer()
                     Toggle("", isOn: Binding(get: { model.showFPS }, set: { model.showFPS = $0 }))

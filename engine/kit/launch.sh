@@ -19,7 +19,7 @@
 #   HIDE_ON_DEACTIVATE=0  en mode wine-fullscreen, le jeu ne se masque pas sur Cmd+Tab
 #   RENDERER=d3d9       rendu cnc-ddraw en Direct3D 9 (DXVK/Vulkan) au lieu d'OpenGL
 #   SHOW_FPS=1          compteur de performances Metal de macOS en haut à droite
-#                       (FPS, temps d'image ; apparaît après quelques secondes)
+#                       (FPS, temps d'image) ; seulement avec RENDERER=d3d9
 #   REAPPLY_GAMMA=0     ne pas réappliquer la luminosité du jeu au retour (Cmd+Tab)
 #   KEEP_DISPLAY=0      ne pas garder/restaurer le mode d'affichage du bureau
 #
@@ -82,8 +82,13 @@ wine_env
 if [ "${MUTE:-0}" = 1 ]; then
   export WINEDLLOVERRIDES="$WINEDLLOVERRIDES;winecoreaudio.drv=d"
 fi
-# HUD Metal d'Apple : sur Apple Silicon, l'OpenGL de macOS passe par Metal
+# HUD Metal d'Apple : ne s'affiche qu'avec un rendu Metal natif (RENDERER=d3d9,
+# DXVK → MoltenVK) ; l'OpenGL de macOS n'en a pas.
 [ "${SHOW_FPS:-0}" = 1 ] && export MTL_HUD_ENABLED=1
+# Pas de « mouse look » (patch winemac de Siliconium, prévu pour les FPS) : AoE
+# cache le curseur de macOS et dessine le sien ; avec le mouse look, le curseur
+# était détaché et revenait au centre de l'écran.
+export WINE_MAC_MOUSELOOK=0
 
 # Affichage : cnc-ddraw (fenêtre / plein écran 4:3 / étiré) ou DirectDraw de Wine
 DISPLAY_USES_CNC=
