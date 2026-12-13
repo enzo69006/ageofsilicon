@@ -1,0 +1,27 @@
+# Ordre d'application des patchs Wine sur les sources CrossOver 26.3.
+# Vérifié par engine/build/apply-patches.sh <sources> --check.
+# Une ligne = un fichier de ce dossier ; # = commentaire.
+
+# ntdll : Rosetta 2 (points d'arrêt émulés, exécution à la demande) et
+# passage de relais à x87sidecar pour les calculs x87 des jeux 32 bits.
+wine-ntdll.patch
+# ntdll : pipe2 n'existe qu'à partir de macOS 27.
+wine-ntdll-pipe2.patch
+
+# Son : période de rendu CoreAudio alignée sur le matériel (Bluetooth,
+# 44,1 kHz) et mixeur DirectSound 32 bits en SSE2. AoE I/II utilisent DirectSound.
+wine-coreaudio-bo1-period.patch
+wine-coreaudio-bo1-steam.patch
+wine-coreaudio-all-period.patch
+wine-dsound-sse2-mixer.patch
+
+# winemac (pilote d'affichage macOS) : souris, curseur, gamma, Cmd+Tab,
+# plein écran. Les patchs dépendent les uns des autres : garder cet ordre.
+wine-winemac-mouselook.patch
+wine-winemac-transparent-cursor.patch
+wine-winemac-game-presentation.patch
+wine-winemac-mouselook-input.patch
+wine-winemac-mouselook-position.patch
+wine-winemac-reapply-gamma.patch
+wine-winemac-hide-on-deactivate.patch
+wine-winemac-mouselook-hid.patch
