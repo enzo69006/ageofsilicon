@@ -75,6 +75,10 @@ display_prepare() {
   cmp -s "$cnc/ddraw.dll" "$sys/ddraw.dll" || cp "$cnc/ddraw.dll" "$sys/ddraw.dll" ||
     die "impossible d'installer cnc-ddraw dans le préfixe"
   local fullscreen=false windowed=true maintas=false boxing=false aspect=
+  # Rendu de cnc-ddraw : opengl (OpenGL de macOS, sur Metal) ou d3d9 (Direct3D 9 du
+  # moteur : DXVK → MoltenVK → Metal quand le moteur fournit DXVK). Comparaison en cours.
+  local renderer=opengl
+  [ "${RENDERER:-opengl}" = d3d9 ] && renderer=direct3d9
   case "$mode" in
     window) ;;
     fullscreen-43) fullscreen=true; maintas=true; aspect=4:3 ;;
@@ -87,7 +91,7 @@ display_prepare() {
     printf '; Écrit par Age of Silicon (engine/kit/lib/display.sh) à chaque lancement.\n'
     printf '[ddraw]\n'
     printf 'renderer=%s\nwindowed=%s\nfullscreen=%s\nmaintas=%s\nboxing=%s\naspect_ratio=%s\n' \
-      "${CNC_RENDERER:-opengl}" "$windowed" "$fullscreen" "$maintas" "$boxing" "$aspect"
+      "${CNC_RENDERER:-$renderer}" "$windowed" "$fullscreen" "$maintas" "$boxing" "$aspect"
     printf 'width=0\nheight=0\nborder=%s\nresizable=true\nsavesettings=0\nadjmouse=true\n' \
       "$([ "$fullscreen" = true ] && echo false || echo true)"
     printf 'vsync=false\nmaxfps=-1\nno_compat_warning=true\n'

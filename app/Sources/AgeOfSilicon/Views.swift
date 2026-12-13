@@ -353,6 +353,14 @@ struct GamePanel: View {
                     Toggle("", isOn: Binding(get: { !model.muted }, set: { model.muted = !$0 }))
                         .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
                 }
+                Row(label: "RENDERER") {
+                    Picker("", selection: Binding(get: { model.renderer }, set: { model.renderer = $0 })) {
+                        Text("OpenGL").tag("opengl")
+                        Text("Vulkan (DXVK)").tag("d3d9")
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    Spacer()
+                }
                 Row(label: "FPS") {
                     Text(model.showFPS ? "Counter shown in game (top right)" : "Hidden")
                         .font(.system(size: 13))

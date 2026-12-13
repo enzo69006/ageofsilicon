@@ -45,6 +45,14 @@ final class AppModel {
         }
     }
 
+    /// Rendu de cnc-ddraw (réglage RENDERER du moteur) : "opengl" ou "d3d9".
+    var renderer = "opengl" {
+        didSet {
+            guard renderer != oldValue else { return }
+            _ = EngineBridge.output("settings.sh", ["set", "RENDERER", renderer])
+        }
+    }
+
     /// Modes d'affichage proposés par le moteur (`launch.sh display-modes` : id|libellé).
     var displayModes: [(id: String, label: String)] = []
 
@@ -60,6 +68,9 @@ final class AppModel {
         reloadGames()
         muted = EngineBridge.output("settings.sh", ["get", "MUTE"])?
             .trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+        let r = EngineBridge.output("settings.sh", ["get", "RENDERER"])?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        renderer = r.isEmpty ? "opengl" : r
         showFPS = EngineBridge.output("settings.sh", ["get", "SHOW_FPS"])?
             .trimmingCharacters(in: .whitespacesAndNewlines) == "1"
         displayModes = (EngineBridge.output("launch.sh", ["display-modes"]) ?? "")

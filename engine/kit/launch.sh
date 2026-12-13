@@ -17,6 +17,7 @@
 #   MUTE=1              sans son (le pilote CoreAudio de Wine n'est pas chargé :
 #                       ni DirectSound ni musique MIDI)
 #   HIDE_ON_DEACTIVATE=0  en mode wine-fullscreen, le jeu ne se masque pas sur Cmd+Tab
+#   RENDERER=d3d9       rendu cnc-ddraw en Direct3D 9 (DXVK/Vulkan) au lieu d'OpenGL
 #   SHOW_FPS=1          compteur de performances Metal de macOS en haut à droite
 #                       (FPS, temps d'image ; apparaît après quelques secondes)
 #   REAPPLY_GAMMA=0     ne pas réappliquer la luminosité du jeu au retour (Cmd+Tab)
