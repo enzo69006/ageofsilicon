@@ -6,12 +6,13 @@ Le projet part de [Siliconium](https://github.com/sirdankdabs/siliconium) (commi
 
 > État : base du moteur et squelette de l'app. Aucun jeu n'a encore été vérifié de bout en bout ; l'archive du moteur n'est pas encore publiée (il faut la construire, voir [engine/README.md](engine/README.md)).
 
-## Deux parties séparées
+## Parties séparées
 
 | Dossier | Quoi | Langage | Build |
 |---|---|---|---|
 | [`engine/`](engine/README.md) | Le moteur : Wine (CrossOver 26.3 + nos patchs), le kit de scripts qui l'installe et lance les jeux, les outils natifs (mode d'affichage, x87sidecar) | Bash, C, Swift (outils en ligne de commande), patchs Wine | `engine/build/build-engine.sh` (Wine), `engine/make-kit.sh` (kit) |
-| [`app/`](app/README.md) | L'app Mac : choisir un jeu et son dossier, installer le moteur, jouer | SwiftUI | `app/build-app.sh` |
+| [`app/`](app/README.md) | L'app Mac : choisir un jeu et son dossier, installer le moteur, jouer, soloQ | SwiftUI | `app/build-app.sh` |
+| [`server/`](server/README.md) | Le serveur de soloQ (file classée 1v1, Elo), pour un VPS | Go | `go build ./cmd/soloq-server` |
 
 Règle : **l'app ne contient aucun code du moteur, et le moteur ne connaît pas l'app.** La seule chose qui les relie est le kit, un dossier de scripts que l'app embarque et lance ; le format de leur dialogue est décrit dans [docs/INTERFACE.md](docs/INTERFACE.md). Chaque partie a son propre `VERSION`, son README et son script de build.
 
@@ -24,7 +25,10 @@ age of silicon/
 │   ├── kit/              scripts lancés par l'app (install, préfixe, lancement, catalogue)
 │   ├── tools/            sources des outils natifs (displaymode, x87-bundle…)
 │   └── make-kit.sh       assemble le kit (scripts + outils compilés)
-└── docs/INTERFACE.md     le contrat entre app et moteur
+├── server/               serveur de soloQ (Go), indépendant de l'app et du moteur
+└── docs/
+    ├── INTERFACE.md      le contrat entre app et moteur
+    └── SOLOQ.md          la soloQ : règles et protocole entre app et serveur
 ```
 
 ## Jeux visés

@@ -9,3 +9,8 @@ dist/
 
 # Python
 __pycache__/
+
+# serveur soloQ
+/server/soloq-server
+/server/soloq-bot
+/server/ratings.json

@@ -1,0 +1,62 @@
+# SoloQ : file classée 1v1
+
+La soloQ met deux joueurs seuls en face l'un de l'autre, à niveau proche, et tient un classement Elo par jeu. Trois morceaux, sans code partagé :
+
+| Où | Quoi |
+|---|---|
+| [`server/`](../server/README.md) | le serveur de file (Go, sans dépendance) : appariement, acceptation, classement |
+| `app/Sources/AgeOfSilicon/SoloQ*.swift` | le client dans l'app : connexion, file, partie trouvée, résultat |
+| le jeu | la partie elle-même, en multijoueur TCP/IP DirectPlay : un joueur héberge, l'autre rejoint |
+
+Le serveur ne relaie pas encore le trafic du jeu : il donne seulement l'adresse de l'hôte. L'hôte doit donc être joignable (ports DirectPlay ouverts, voir plus bas). Un relais sur le VPS est la suite prévue.
+
+Pas de compte pour l'instant : un pseudo choisi dans l'app (gardé dans ses préférences), unique parmi les joueurs connectés. N'importe qui peut prendre le pseudo d'un autre quand celui-ci est hors ligne.
+
+## Déroulé
+
+1. L'app se connecte (`hello`) et reçoit les classements du joueur (`welcome`).
+2. Le joueur choisit un jeu et se met en file (`queue`). Le serveur envoie l'état de la file toutes les 5 s (`status`).
+3. Toutes les 250 ms, le serveur apparie, du plus ancien au plus récent dans la file, avec l'adversaire le plus proche en classement. L'écart permis est de 100 points, +5 par seconde d'attente, au plus 800.
+4. Partie trouvée (`match_found`) : 20 s pour accepter. Qui refuse ou laisse passer le délai sort de la file ; l'autre y retourne à sa place.
+5. Les deux ont accepté (`match_ready`) : l'hôte est celui qui a coché « I can host » (le plus ancien en file si les deux ou aucun). L'adresse donnée est l'IP publique de l'hôte vue par le serveur, ou son IP locale si les deux joueurs ont la même IP publique (même réseau).
+6. Après la partie, chacun déclare `win` ou `loss`. Si les deux déclarations concordent, le classement change (Elo, K = 32) ; sinon la partie est contestée et ne compte pas. Les déclarations restent possibles 6 h, même après une reconnexion.
+
+## Protocole
+
+TCP, port 7480 par défaut. Un objet JSON par ligne (`\n`) dans chaque sens, champ `type` obligatoire. Le client envoie `ping` toutes les 30 s ; sans message pendant 90 s, le serveur coupe.
+
+### Client → serveur
+
+| type | champs | rôle |
+|---|---|---|
+| `hello` | `v` (1), `name`, `lan_ip` (facultatif) | s'identifier ; premier message |
+| `queue` | `game` (id du catalogue, ex. `aoe1-ror`), `host_ok` | se mettre en file |
+| `leave` | | quitter la file |
+| `accept` / `decline` | `match` | répondre à une partie trouvée |
+| `result` | `match`, `outcome` (`win` ou `loss`) | déclarer le résultat |
+| `ping` | | rester connecté |
+
+### Serveur → client
+
+| type | champs | sens |
+|---|---|---|
+| `welcome` | `name`, `ratings` (jeu → `{rating, wins, losses}`), `online` | connecté |
+| `queued` | `game`, `in_queue`, `waited` (s), `online` | en file |
+| `status` | idem | état de la file, toutes les 5 s |
+| `left` | | sorti de la file |
+| `match_found` | `match`, `game`, `opponent` (`{name, rating}`), `timeout` (s) | partie trouvée, à accepter |
+| `match_cancelled` | `match`, `reason` | `declined`, `timeout` (pour soi) ; `opponent_declined`, `opponent_timeout`, `opponent_disconnected` (suivi de `queued`) |
+| `match_ready` | `match`, `game`, `role` (`host` / `join`), `host_ip`, `opponent` | les deux ont accepté |
+| `result_pending` | `match` | résultat reçu, en attente de l'adversaire |
+| `rated` | `match`, `game`, `rating`, `delta`, `ratings` | partie classée |
+| `disputed` | `match`, `message` | déclarations contradictoires, partie non classée |
+| `pong` | | réponse à `ping` |
+| `error` | `message`, `reason` (facultatif) | avec `reason` (`version`, `bad_name`, `name_taken`), le serveur ferme la connexion |
+
+Pseudo : 2 à 16 caractères `A-Z a-z 0-9 _ -`, sans tenir compte de la casse.
+
+## Réseau du jeu (DirectPlay)
+
+Age of Empires et Rise of Rome jouent en ligne par DirectPlay (« Internet TCP/IP Connection For DirectPlay »). L'hôte doit recevoir **TCP et UDP 47624** et **TCP et UDP 2300 à 2400** (redirection de ports sur la box). Entre deux Mac du même réseau, rien à ouvrir.
+
+Pas encore vérifié : le multijoueur DirectPlay des jeux à travers Wine sur ce moteur.
