@@ -35,6 +35,7 @@ type Msg struct {
 	Timeout  int       `json:"timeout,omitempty"` // secondes pour accepter
 	Role     string    `json:"role,omitempty"`    // "host" ou "join"
 	HostIP   string    `json:"host_ip,omitempty"`
+	Session  string    `json:"session,omitempty"` // GUID DirectPlay de la partie, {…}
 	Outcome  string    `json:"outcome,omitempty"` // "win" ou "loss"
 	Rating   int       `json:"rating,omitempty"`
 	Delta    int       `json:"delta,omitempty"`

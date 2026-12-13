@@ -6,6 +6,7 @@ La soloQ met deux joueurs seuls en face l'un de l'autre, à niveau proche, et ti
 |---|---|
 | [`server/`](../server/README.md) | le serveur de file (Go, sans dépendance) : appariement, acceptation, classement |
 | `app/Sources/AgeOfSilicon/SoloQ*.swift` | le client dans l'app : connexion, file, partie trouvée, résultat |
+| le moteur | `launch.sh lobby` : ouvre le jeu directement dans la partie (lobby DirectPlay, `engine/tools/aos-lobby.c`) |
 | le jeu | la partie elle-même, en multijoueur TCP/IP DirectPlay : un joueur héberge, l'autre rejoint |
 
 Le serveur ne relaie pas encore le trafic du jeu : il donne seulement l'adresse de l'hôte. L'hôte doit donc être joignable (ports DirectPlay ouverts, voir plus bas). Un relais sur le VPS est la suite prévue.
@@ -19,6 +20,7 @@ Pas de compte pour l'instant : un pseudo choisi dans l'app (gardé dans ses pré
 3. Toutes les 250 ms, le serveur apparie, du plus ancien au plus récent dans la file, avec l'adversaire le plus proche en classement. L'écart permis est de 100 points, +5 par seconde d'attente, au plus 800.
 4. Partie trouvée (`match_found`) : 20 s pour accepter. Qui refuse ou laisse passer le délai sort de la file ; l'autre y retourne à sa place.
 5. Les deux ont accepté (`match_ready`) : l'hôte est celui qui a coché « I can host » (le plus ancien en file si les deux ou aucun). L'adresse donnée est l'IP publique de l'hôte vue par le serveur, ou son IP locale si les deux joueurs ont la même IP publique (même réseau).
+   Le serveur donne aussi aux deux un GUID de partie (`session`) : l'app lance aussitôt `launch.sh lobby`, qui ouvre le jeu chez l'hôte dans une partie créée avec ce GUID, et chez l'autre connecté à cette partie à l'adresse de l'hôte. Plus de menus à traverser.
 6. Après la partie, chacun déclare `win` ou `loss`. Si les deux déclarations concordent, le classement change (Elo, K = 32) ; sinon la partie est contestée et ne compte pas. Les déclarations restent possibles 6 h, même après une reconnexion.
 
 ## Protocole
@@ -46,7 +48,7 @@ TCP, port 7480 par défaut. Un objet JSON par ligne (`\n`) dans chaque sens, cha
 | `left` | | sorti de la file |
 | `match_found` | `match`, `game`, `opponent` (`{name, rating}`), `timeout` (s) | partie trouvée, à accepter |
 | `match_cancelled` | `match`, `reason` | `declined`, `timeout` (pour soi) ; `opponent_declined`, `opponent_timeout`, `opponent_disconnected` (suivi de `queued`) |
-| `match_ready` | `match`, `game`, `role` (`host` / `join`), `host_ip`, `opponent` | les deux ont accepté |
+| `match_ready` | `match`, `game`, `role` (`host` / `join`), `host_ip`, `session` (GUID `{…}`), `opponent` | les deux ont accepté |
 | `result_pending` | `match` | résultat reçu, en attente de l'adversaire |
 | `rated` | `match`, `game`, `rating`, `delta`, `ratings` | partie classée |
 | `disputed` | `match`, `message` | déclarations contradictoires, partie non classée |
@@ -59,4 +61,6 @@ Pseudo : 2 à 16 caractères `A-Z a-z 0-9 _ -`, sans tenir compte de la casse.
 
 Age of Empires et Rise of Rome jouent en ligne par DirectPlay (« Internet TCP/IP Connection For DirectPlay »). L'hôte doit recevoir **TCP et UDP 47624** et **TCP et UDP 2300 à 2400** (redirection de ports sur la box). Entre deux Mac du même réseau, rien à ouvrir.
 
-Pas encore vérifié : le multijoueur DirectPlay des jeux à travers Wine sur ce moteur.
+Le DirectPlay de Wine ne sait pas créer de partie TCP/IP (`dpwsockx` : « session creation is not yet supported ») et son lancement par lobby n'ouvre pas la connexion. Le moteur installe donc, comme le verbe `directplay` de winetricks, les DLL DirectPlay de Microsoft tirées du redistribuable DirectX de juin 2010 (`setup-prefix.sh directplay`, fait automatiquement au premier `launch.sh lobby`).
+
+Le lanceur enregistre le jeu auprès de DirectPlay sous un GUID propre à Age of Silicon (réglage `LOBBY_APP_GUID` pour essayer le GUID d'origine du jeu).

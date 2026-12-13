@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net"
 	"regexp"
@@ -382,6 +383,7 @@ func (s *Server) start(m *match) {
 	if h.ip == j.ip && h.lanIP != "" {
 		hostIP = h.lanIP // même réseau (même adresse publique) : adresse locale
 	}
+	session := newGUID()
 	for i, c := range m.players {
 		o := m.players[1-i]
 		role := "join"
@@ -389,7 +391,7 @@ func (s *Server) start(m *match) {
 			role = "host"
 		}
 		c.pending = nil
-		s.send(c, Msg{Type: "match_ready", Match: m.id, Game: m.game, Role: role, HostIP: hostIP,
+		s.send(c, Msg{Type: "match_ready", Match: m.id, Game: m.game, Role: role, HostIP: hostIP, Session: session,
 			Opponent: &Opponent{Name: o.name, Rating: s.store.Get(m.game, o.name).Rating}})
 	}
 	m.players = [2]*client{}
@@ -442,6 +444,16 @@ func newID() string {
 	b := make([]byte, 6)
 	rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// newGUID rend un GUID aléatoire au format Windows ({XXXXXXXX-XXXX-…}) :
+// l'identifiant de la partie DirectPlay que l'hôte crée et que l'autre rejoint.
+func newGUID() string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return strings.ToUpper(fmt.Sprintf("{%x-%x-%x-%x-%x}", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]))
 }
 
 func abs(x int) int {

@@ -32,6 +32,7 @@ final class SoloQModel {
         let opponent: SoloQOpponent
         let isHost: Bool
         let hostIP: String
+        let session: String     // GUID de la partie DirectPlay (lancement par le lobby)
         var reported: String?   // "win" / "loss" une fois déclaré
     }
 
@@ -237,7 +238,8 @@ final class SoloQModel {
         case "match_ready":
             guard let id = m.match, let opp = m.opponent else { return }
             match = CurrentMatch(id: id, game: m.game ?? gameID, opponent: opp,
-                                 isHost: m.role == "host", hostIP: m.hostIp ?? "")
+                                 isHost: m.role == "host", hostIP: m.hostIp ?? "",
+                                 session: m.session ?? "")
             found = nil
             queuedSince = nil
             phase = .inMatch

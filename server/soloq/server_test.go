@@ -4,10 +4,13 @@ import (
 	"bufio"
 	"encoding/json"
 	"net"
+	"regexp"
 	"sync"
 	"testing"
 	"time"
 )
+
+var guidRe = regexp.MustCompile(`^\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}$`)
 
 type clock struct {
 	mu sync.Mutex
@@ -104,7 +107,8 @@ func TestFullMatch(t *testing.T) {
 	b.send(Msg{Type: "accept", Match: fa.Match})
 	ra, rb := a.expect("match_ready"), b.expect("match_ready")
 	// Bob accepte d'héberger ; même IP publique (127.0.0.1) → adresse locale de Bob
-	if rb.Role != "host" || ra.Role != "join" || ra.HostIP != "192.168.1.20" {
+	if rb.Role != "host" || ra.Role != "join" || ra.HostIP != "192.168.1.20" ||
+		ra.Session == "" || ra.Session != rb.Session || !guidRe.MatchString(ra.Session) {
 		t.Fatalf("rôles : %+v %+v", ra, rb)
 	}
 	a.send(Msg{Type: "result", Match: fa.Match, Outcome: "win"})

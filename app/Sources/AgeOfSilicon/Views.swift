@@ -90,6 +90,13 @@ struct ContentView: View {
         .onChange(of: soloQ.phase) { _, phase in
             if phase == .found { page = .soloQ }   // partie trouvée : on l'affiche
         }
+        .onChange(of: soloQ.match?.id) { _, id in
+            // partie acceptée par les deux : le jeu s'ouvre directement dans la partie
+            guard id != nil, let m = soloQ.match, !m.session.isEmpty,
+                  let game = model.games.first(where: { $0.id == m.game }),
+                  model.engineInstalled, !model.isBusy, model.folder(for: game) != nil else { return }
+            model.playLobby(game, host: m.isHost, session: m.session, player: soloQ.playerName, hostIP: m.hostIP)
+        }
         .alert("Error", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) { model.error = nil }
         } message: {

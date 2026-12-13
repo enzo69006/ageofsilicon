@@ -257,17 +257,16 @@ struct SoloQMatch: View {
                     Tag(text: m.isHost ? "YOU HOST" : "YOU JOIN", filled: true)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Step(n: 1, text: "Start \(game?.name ?? m.game), then Multiplayer → Internet TCP/IP connection for DirectPlay.")
-                    if m.isHost {
-                        Step(n: 2, text: "Create a game and wait for \(m.opponent.name) to join. Ports 2300–2400 and 47624 must reach this Mac.")
-                    } else {
-                        Step(n: 2, text: "Choose Join and enter the host address below.")
-                    }
+                    Step(n: 1, text: m.isHost
+                         ? "\(game?.name ?? m.game) opens directly in the multiplayer game you host. Wait for \(m.opponent.name), then start."
+                         : "\(game?.name ?? m.game) opens directly in \(m.opponent.name)'s multiplayer game.")
                     Row(label: "HOST IP") {
                         Text(m.hostIP.isEmpty ? "unknown" : m.hostIP)
                             .font(.system(size: 15, weight: .semibold, design: .monospaced))
                             .textSelection(.enabled)
                         Spacer()
+                        Text(m.isHost ? "ports 2300–2400 and 47624 must reach this Mac" : "if the game does not connect: Multiplayer → TCP/IP → Join")
+                            .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
                         Button("Copy") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(m.hostIP, forType: .string)
@@ -275,16 +274,19 @@ struct SoloQMatch: View {
                         .buttonStyle(GhostButton())
                         .disabled(m.hostIP.isEmpty)
                     }
-                    Step(n: 3, text: "When the game is over, report the result. Both reports must agree for the game to be rated.")
+                    Step(n: 2, text: "When the game is over, report the result. Both reports must agree for the game to be rated.")
                 }
                 HStack(spacing: 12) {
                     Button {
-                        if let game { model.play(game) }
+                        if let game {
+                            model.playLobby(game, host: m.isHost, session: m.session,
+                                            player: soloQ.playerName, hostIP: m.hostIP)
+                        }
                     } label: {
-                        Label("LAUNCH GAME", systemImage: "play.fill")
+                        Label(model.isBusy ? "IN GAME" : "LAUNCH GAME", systemImage: "play.fill")
                     }
                     .buttonStyle(PlayButton())
-                    .disabled(game == nil || !model.engineInstalled || model.isBusy)
+                    .disabled(game == nil || m.session.isEmpty || !model.engineInstalled || model.isBusy)
                     Spacer()
                     if let r = m.reported {
                         ProgressView().controlSize(.small).tint(Theme.accent)
