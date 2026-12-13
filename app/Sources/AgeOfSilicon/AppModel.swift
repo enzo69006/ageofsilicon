@@ -37,6 +37,14 @@ final class AppModel {
         }
     }
 
+    /// Compteur FPS de macOS dans le jeu (réglage SHOW_FPS du moteur).
+    var showFPS = false {
+        didSet {
+            guard showFPS != oldValue else { return }
+            _ = EngineBridge.output("settings.sh", ["set", "SHOW_FPS", showFPS ? "1" : "0"])
+        }
+    }
+
     /// Modes d'affichage proposés par le moteur (`launch.sh display-modes` : id|libellé).
     var displayModes: [(id: String, label: String)] = []
 
@@ -51,6 +59,8 @@ final class AppModel {
     init() {
         reloadGames()
         muted = EngineBridge.output("settings.sh", ["get", "MUTE"])?
+            .trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+        showFPS = EngineBridge.output("settings.sh", ["get", "SHOW_FPS"])?
             .trimmingCharacters(in: .whitespacesAndNewlines) == "1"
         displayModes = (EngineBridge.output("launch.sh", ["display-modes"]) ?? "")
             .split(separator: "\n")

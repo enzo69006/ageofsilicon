@@ -353,6 +353,13 @@ struct GamePanel: View {
                     Toggle("", isOn: Binding(get: { !model.muted }, set: { model.muted = !$0 }))
                         .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
                 }
+                Row(label: "FPS") {
+                    Text(model.showFPS ? "Counter shown in game (top right)" : "Hidden")
+                        .font(.system(size: 13))
+                    Spacer()
+                    Toggle("", isOn: Binding(get: { model.showFPS }, set: { model.showFPS = $0 }))
+                        .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
+                }
             }
             HStack(spacing: 12) {
                 Button {
