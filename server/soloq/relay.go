@@ -13,7 +13,8 @@ import (
 	"time"
 )
 
-// Relais du trafic du jeu. Chaque joueur d'une partie prête ouvre une
+// Relais du trafic du jeu. Il écoute sur le port de la file (connexions qui
+// commencent par « AOSR1 ») et, si on le demande, sur un port à lui. Chaque joueur d'une partie prête ouvre une
 // connexion TCP sortante (fournisseur DirectPlay aosrelay.dll), s'annonce
 // avec « AOSR1 <session> <pair>\n », reçoit « OK\n », puis échange des trames
 // [longueur u32 LE][pair u8][données]. À l'envoi, le pair est la destination
@@ -55,14 +56,13 @@ func (s *Server) ServeRelay(l net.Listener) error {
 		if err != nil {
 			return err
 		}
-		go s.handleRelay(conn)
+		go s.handleRelay(conn, bufio.NewReaderSize(conn, 64<<10))
 	}
 }
 
-func (s *Server) handleRelay(conn net.Conn) {
+func (s *Server) handleRelay(conn net.Conn, r *bufio.Reader) {
 	defer conn.Close()
 	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
-	r := bufio.NewReaderSize(conn, 64<<10)
 	line, err := r.ReadString('\n')
 	if err != nil {
 		return

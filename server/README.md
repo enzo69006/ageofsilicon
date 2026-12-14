@@ -6,7 +6,7 @@ Serveur de file d'attente classée (1v1) d'Age of Silicon. Go, bibliothèque sta
 |---|---|
 | `soloq/protocol.go` | messages |
 | `soloq/server.go` | connexions, file, appariement, acceptation, résultats |
-| `soloq/relay.go` | relais du trafic du jeu entre les deux joueurs (port 7481) |
+| `soloq/relay.go` | relais du trafic du jeu entre les deux joueurs (même port que la file) |
 | `soloq/store.go` | classements Elo, fichier JSON |
 | `cmd/soloq-server` | le serveur |
 | `cmd/soloq-bot` | un adversaire de test qui se met en file, accepte et déclare un résultat |
@@ -15,7 +15,7 @@ Serveur de file d'attente classée (1v1) d'Age of Silicon. Go, bibliothèque sta
 
 ```bash
 cd server
-go run ./cmd/soloq-server -listen :7480 -relay :7481 -data ratings.json
+go run ./cmd/soloq-server -listen :7480 -data ratings.json
 ```
 
 Essayer seul sur le Mac : lancer le serveur, se connecter dans l'app (serveur `127.0.0.1:7480`), se mettre en file sur Rise of Rome, puis :
@@ -48,4 +48,4 @@ cd server && go test -race ./...
 GOOS=linux GOARCH=amd64 go build -o soloq-server ./cmd/soloq-server
 ```
 
-Puis le lancer en service (systemd) avec les ports 7480/TCP (file) et 7481/TCP (relais) ouverts, et mettre `<ip-du-vps>:7480` dans le champ SERVER de l'app.
+Puis le lancer en service (systemd) avec son port TCP ouvert (file et relais partagent le même), et mettre `<ip-du-vps>:7480` dans le champ SERVER de l'app.

@@ -9,7 +9,7 @@ La soloQ met deux joueurs seuls en face l'un de l'autre, à niveau proche, et ti
 | le moteur | `launch.sh lobby` : ouvre le jeu directement dans la partie (lobby DirectPlay, `engine/tools/aos-lobby.c`) |
 | le jeu | la partie elle-même, en multijoueur TCP/IP DirectPlay : un joueur héberge, l'autre rejoint |
 
-Le trafic du jeu passe par le **relais** du serveur (port 7481 par défaut) : chaque joueur n'ouvre qu'une connexion sortante, donc aucun port à ouvrir chez personne, et peu importe qui héberge. Côté jeu, c'est un fournisseur DirectPlay à nous (`engine/tools/aosrelay`), que le lobby choisit à la place de « TCP/IP ». Sans relais (`-relay ""`), on retombe sur la connexion directe à l'IP de l'hôte.
+Le trafic du jeu passe par le **relais** du serveur, sur le même port que la file (les connexions du relais commencent par `AOSR1`) : un seul port à ouvrir chez l'hébergeur : chaque joueur n'ouvre qu'une connexion sortante, donc aucun port à ouvrir chez personne, et peu importe qui héberge. Côté jeu, c'est un fournisseur DirectPlay à nous (`engine/tools/aosrelay`), que le lobby choisit à la place de « TCP/IP ». `-relay :7481` lui donne en plus un port à part. Si `match_ready` n'a pas de `relay`, l'app se connecte directement à l'IP de l'hôte.
 
 Pas de compte pour l'instant : un pseudo choisi dans l'app (gardé dans ses préférences), unique parmi les joueurs connectés. N'importe qui peut prendre le pseudo d'un autre quand celui-ci est hors ligne.
 
@@ -59,7 +59,7 @@ Pseudo : 2 à 16 caractères `A-Z a-z 0-9 _ -`, sans tenir compte de la casse.
 
 ## Relais du jeu
 
-TCP, port `relay` de `match_ready`, sur le même hôte que le serveur. Le fournisseur `aosrelay.dll` envoie une ligne `AOSR1 <session> <peer>\n` et reçoit `OK\n` (ou `ERR …`). Ensuite, dans les deux sens, des trames `[longueur u32 little-endian][pair u8][données]` : à l'envoi, le pair de destination (0 = tous les autres) ; à la réception, le pair d'origine. Les données sont les messages DirectPlay, précédés de l'en-tête du fournisseur (`AOSR` + pair d'origine, 8 octets). Le serveur garde ce qui arrive pour un pair pas encore connecté (1 Mo au plus), et compte le trafic de chacun (base du futur résultat automatique).
+TCP, port `relay` de `match_ready` (celui de la file, sauf `-relay`), sur le même hôte que le serveur. Le fournisseur `aosrelay.dll` envoie une ligne `AOSR1 <session> <peer>\n` et reçoit `OK\n` (ou `ERR …`). Ensuite, dans les deux sens, des trames `[longueur u32 little-endian][pair u8][données]` : à l'envoi, le pair de destination (0 = tous les autres) ; à la réception, le pair d'origine. Les données sont les messages DirectPlay, précédés de l'en-tête du fournisseur (`AOSR` + pair d'origine, 8 octets). Le serveur garde ce qui arrive pour un pair pas encore connecté (1 Mo au plus), et compte le trafic de chacun (base du futur résultat automatique).
 
 ## Réseau du jeu (DirectPlay)
 

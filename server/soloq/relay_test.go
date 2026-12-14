@@ -81,6 +81,11 @@ func TestRelay(t *testing.T) {
 		host, join = rb, ra
 	}
 
+	// le relais répond aussi sur le port de la file
+	mc, mr := relayDial(t, addr, host.Session, 1)
+	mc.Close()
+	_ = mr
+
 	// inconnu : refusé
 	c, _ := net.Dial("tcp", rl.Addr().String())
 	c.Write([]byte("AOSR1 {00000000-0000-0000-0000-000000000000} 1\n"))

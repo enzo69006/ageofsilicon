@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"regexp"
@@ -121,11 +122,31 @@ func (s *Server) Serve(l net.Listener) error {
 		if err != nil {
 			return err
 		}
-		go s.handle(conn)
+		go s.route(conn)
 	}
 }
 
-func (s *Server) handle(conn net.Conn) {
+// route sert, sur le même port, la file (JSON) et le relais du jeu (« AOSR1 … ») :
+// un seul port à ouvrir chez l'hébergeur.
+func (s *Server) route(conn net.Conn) {
+	r := bufio.NewReaderSize(conn, 64<<10)
+	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	head, err := r.Peek(5)
+	if err != nil {
+		conn.Close()
+		return
+	}
+	conn.SetReadDeadline(time.Time{})
+	if string(head) == "AOSR1" {
+		s.handleRelay(conn, r)
+		return
+	}
+	s.handleReader(conn, r)
+}
+
+func (s *Server) handle(conn net.Conn) { s.handleReader(conn, conn) }
+
+func (s *Server) handleReader(conn net.Conn, in io.Reader) {
 	c := &client{conn: conn, out: make(chan Msg, 64)}
 	if a, ok := conn.RemoteAddr().(*net.TCPAddr); ok {
 		c.ip = a.IP.String()
@@ -145,7 +166,7 @@ func (s *Server) handle(conn net.Conn) {
 		close(c.out)
 	}()
 
-	sc := bufio.NewScanner(conn)
+	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 4096), 4096)
 	for {
 		conn.SetReadDeadline(time.Now().Add(IdleTimeout))

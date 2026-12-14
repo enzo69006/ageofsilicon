@@ -14,7 +14,7 @@ import (
 func main() {
 	listen := flag.String("listen", ":7480", "adresse d'écoute TCP")
 	data := flag.String("data", "ratings.json", "fichier des classements (vide : en mémoire)")
-	relay := flag.String("relay", ":7481", "adresse d'écoute du relais du jeu (vide : pas de relais)")
+	relay := flag.String("relay", "", "port à part pour le relais du jeu (vide : sur le port de la file)")
 	flag.Parse()
 
 	store, err := soloq.OpenStore(*data)
@@ -26,6 +26,7 @@ func main() {
 		log.Fatal(err)
 	}
 	srv := soloq.New(store)
+	srv.RelayPort = l.Addr().(*net.TCPAddr).Port
 	if *relay != "" {
 		rl, err := net.Listen("tcp", *relay)
 		if err != nil {

@@ -44,7 +44,7 @@ func setup(t *testing.T) (*Server, *clock, string) {
 			if err != nil {
 				return
 			}
-			go s.handle(conn)
+			go s.route(conn)
 		}
 	}()
 	return s, ck, l.Addr().String()
