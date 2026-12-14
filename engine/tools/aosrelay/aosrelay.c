@@ -167,8 +167,12 @@ static DWORD WINAPI receive_loop(void *unused)
         if (size < sizeof(AOSR_HEADER) || size > MAX_FRAME) break;
         buf = malloc(size);
         if (!buf || !recv_all(buf, size)) { free(buf); break; }
-        if (frame[4] == PEER_ECHO && size >= 12) {
-            DWORD sent = *(DWORD *)(buf + 8), rtt = GetTickCount() - sent;
+        if (frame[4] == PEER_ECHO && size >= 16) {
+            LARGE_INTEGER now, freq;
+            DWORD rtt;
+            QueryPerformanceCounter(&now);
+            QueryPerformanceFrequency(&freq);
+            rtt = (DWORD)((now.QuadPart - *(LONGLONG *)(buf + 8)) * 1000 / freq.QuadPart);
             rttSum += rtt; rttCount++;
             if (rtt > rttMax) rttMax = rtt;
             if (rttCount == 10) {
@@ -189,11 +193,13 @@ static DWORD WINAPI receive_loop(void *unused)
  * d'aller-retour réel jusqu'au relais (moyenne et max sur 10 mesures). */
 static DWORD WINAPI ping_loop(void *unused)
 {
-    char msg[12];
+    char msg[16];
+    LARGE_INTEGER t;
     (void)unused;
     while (!stopping) {
         Sleep(1000);
-        *(DWORD *)(msg + 8) = GetTickCount();
+        QueryPerformanceCounter(&t);
+        *(LONGLONG *)(msg + 8) = t.QuadPart;
         relay_send(PEER_ECHO, msg, sizeof(msg));
     }
     return 0;
@@ -205,17 +211,22 @@ static DWORD WINAPI ping_loop(void *unused)
 typedef void(__fastcall *set_game_status_fn)(void *self, void *edx, unsigned char status);
 
 typedef struct {
-    DWORD timestamp;      /* TimeDateStamp de l'en-tête PE de l'exe */
+    DWORD function;       /* VA de set_game_status (vérifiée dans chaque vtable) */
     DWORD vtables[4];     /* VA des vtables de joueurs (0 = fin) */
     DWORD index;          /* entrée de set_game_status dans la vtable */
     DWORD offName;        /* char *name dans l'objet joueur */
     DWORD offStatus;      /* unsigned char game_status */
 } GAME_LAYOUT;
 
-/* Exécutables connus (rempli à partir de la rétro-ingénierie). */
+/* Exécutables connus. Rise of Rome 1.0a (EMPIRESX.EXE, FileVersion
+ * 00.01.6.1115, SHA-256 cca9b10e…c001) : set_game_status en 0x45BBD0, entrée 1
+ * des vtables RGE_Player (0x544D18) et TRIBE_Player (0x549A44) ; name en +0x44,
+ * game_status en +0x80. */
 static const GAME_LAYOUT knownLayouts[] = {
-    { 0, { 0 }, 0, 0, 0 },
+    { 0x0045BBD0, { 0x00544D18, 0x00549A44, 0 }, 1, 0x44, 0x80 },
 };
+/* début de set_game_status : mov al,[esp+4] */
+static const unsigned char setGameStatusStart[] = { 0x8A, 0x44, 0x24, 0x04 };
 
 static GAME_LAYOUT layout;
 static set_game_status_fn origSetGameStatus[4];
@@ -265,8 +276,18 @@ static void install_result_hook(void)
     unsigned i;
 
     if (!parse_layout_env(&layout)) {
-        for (i = 0; i < sizeof(knownLayouts) / sizeof(knownLayouts[0]); i++)
-            if (knownLayouts[i].timestamp && knownLayouts[i].timestamp == stamp) layout = knownLayouts[i];
+        /* un exe connu : chaque vtable pointe, à l'entrée prévue, sur la fonction
+         * attendue, qui commence comme prévu */
+        for (i = 0; i < sizeof(knownLayouts) / sizeof(knownLayouts[0]) && !layout.vtables[0]; i++) {
+            const GAME_LAYOUT *k = &knownLayouts[i];
+            DWORD size = nt->OptionalHeader.SizeOfImage, j;
+            BOOL ok = k->function - base < size &&
+                      !memcmp((char *)exe + (k->function - base), setGameStatusStart, sizeof(setGameStatusStart));
+            for (j = 0; ok && j < 4 && k->vtables[j]; j++)
+                ok = k->vtables[j] - base < size &&
+                     *(DWORD *)((char *)exe + (k->vtables[j] - base) + k->index * 4) == k->function;
+            if (ok) layout = *k;
+        }
     }
     if (!layout.vtables[0]) {
         error("exe inconnu (horodatage PE 0x%08lx) : pas de résultat automatique", stamp);
