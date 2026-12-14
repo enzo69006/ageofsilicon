@@ -106,6 +106,10 @@ func TestRelay(t *testing.T) {
 	if from, d := relayRecv(t, jc, jr); from != 1 || d != "reply" {
 		t.Fatalf("l'autre a reçu %d %q", from, d)
 	}
+	relaySend(t, hc, 254, "ping-echo") // renvoyé à l'expéditeur, pas compté
+	if from, d := relayRecv(t, hc, hr); from != 254 || d != "ping-echo" {
+		t.Fatalf("écho : %d %q", from, d)
+	}
 	time.Sleep(20 * time.Millisecond)
 	st, ok := s.RelayStatsOf(id)
 	if !ok || st.BytesIn[0] != 5 || st.BytesIn[1] != 4 {

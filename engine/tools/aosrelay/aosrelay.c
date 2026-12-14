@@ -15,6 +15,7 @@
  *   AOS_RELAY          hôte:port du relais
  *   AOS_RELAY_SESSION  GUID de la partie ({…}, donné par le serveur)
  *   AOS_RELAY_PEER     1 ou 2
+ *   AOS_RELAY_LATENCY  latence annoncée à DirectPlay, en ms (défaut 50)
  *   AOS_RELAY_LOG      fichier journal (chemin Windows ; erreurs, et trace
  *                      détaillée si AOS_RELAY_TRACE est posé)
  *
@@ -37,6 +38,7 @@
 
 #define AOSR_MAGIC 0x52534F41 /* "AOSR" */
 #define MAX_FRAME (1024 * 1024)
+#define PEER_ECHO 254 /* le relais renvoie la trame à l'expéditeur : mesure du temps d'aller-retour */
 
 #pragma pack(push, 1)
 typedef struct {
@@ -57,6 +59,9 @@ static CRITICAL_SECTION sendLock;
 static HANDLE recvThread;
 static DWORD myPeer, nameServerPeer;
 static volatile LONG stopping;
+static DWORD latency = 50; /* ms, annoncée à DirectPlay (GetCaps) */
+static DWORD rttSum, rttCount, rttMax;
+static HANDLE pingThread;
 
 static void vlog(const char *fmt, va_list ap)
 {
@@ -117,22 +122,26 @@ static BOOL recv_all(char *buf, int len)
 static HRESULT relay_send(DWORD to, void *message, DWORD size)
 {
     AOSR_HEADER *h = message;
-    unsigned char frame[5];
+    unsigned char small[5 + 2048], *frame = small;
     BOOL ok;
 
     if (relay == INVALID_SOCKET) return DPERR_CONNECTIONLOST;
     if (size < sizeof(AOSR_HEADER) || size > MAX_FRAME) return DPERR_INVALIDPARAMS;
     h->magic = AOSR_MAGIC;
     h->peer = myPeer;
+    /* en-tête de trame et message dans un seul envoi : un seul segment TCP */
+    if (size > sizeof(small) - 5 && !(frame = malloc(5 + size))) return DPERR_OUTOFMEMORY;
     frame[0] = size & 0xff;
     frame[1] = (size >> 8) & 0xff;
     frame[2] = (size >> 16) & 0xff;
     frame[3] = (size >> 24) & 0xff;
     frame[4] = (unsigned char)to;
+    memcpy(frame + 5, message, size);
     EnterCriticalSection(&sendLock);
-    ok = send_all((char *)frame, 5) && send_all(message, size);
+    ok = send_all((char *)frame, 5 + size);
     LeaveCriticalSection(&sendLock);
-    trace("-> pair %lu, %lu octets", to, size);
+    if (frame != small) free(frame);
+    if (to != PEER_ECHO) trace("-> pair %lu, %lu octets", to, size);
     return ok ? DP_OK : DPERR_CONNECTIONLOST;
 }
 
@@ -148,13 +157,35 @@ static DWORD WINAPI receive_loop(void *unused)
         if (size < sizeof(AOSR_HEADER) || size > MAX_FRAME) break;
         buf = malloc(size);
         if (!buf || !recv_all(buf, size)) { free(buf); break; }
-        if (((AOSR_HEADER *)buf)->magic == AOSR_MAGIC) {
+        if (frame[4] == PEER_ECHO && size >= 12) {
+            DWORD sent = *(DWORD *)(buf + 8), rtt = GetTickCount() - sent;
+            rttSum += rtt; rttCount++;
+            if (rtt > rttMax) rttMax = rtt;
+            if (rttCount == 10) {
+                error("aller-retour relais : moyenne %lu ms, max %lu ms", rttSum / rttCount, rttMax);
+                rttSum = rttCount = rttMax = 0;
+            }
+        } else if (((AOSR_HEADER *)buf)->magic == AOSR_MAGIC) {
             trace("<- pair %u, %lu octets", frame[4], size);
             IDirectPlaySP_HandleMessage(sp, buf + sizeof(AOSR_HEADER), size - sizeof(AOSR_HEADER), buf);
         }
         free(buf);
     }
     if (!stopping) error("connexion au relais perdue");
+    return 0;
+}
+
+/* Toutes les secondes, une trame d'écho : le journal donne le temps
+ * d'aller-retour réel jusqu'au relais (moyenne et max sur 10 mesures). */
+static DWORD WINAPI ping_loop(void *unused)
+{
+    char msg[12];
+    (void)unused;
+    while (!stopping) {
+        Sleep(1000);
+        *(DWORD *)(msg + 8) = GetTickCount();
+        relay_send(PEER_ECHO, msg, sizeof(msg));
+    }
     return 0;
 }
 
@@ -226,7 +257,7 @@ static HRESULT WINAPI cb_GetCaps(LPDPSP_GETCAPSDATA d)
     c->dwMaxQueueSize = 0;
     c->dwMaxPlayers = 64;
     c->dwHundredBaud = 0;
-    c->dwLatency = 100;
+    c->dwLatency = latency;
     c->dwMaxLocalPlayers = 64;
     c->dwHeaderLength = sizeof(AOSR_HEADER);
     c->dwTimeout = 5000;
@@ -248,6 +279,11 @@ static HRESULT WINAPI cb_Shutdown(void)
         shutdown(relay, SD_BOTH);
         closesocket(relay);
         relay = INVALID_SOCKET;
+    }
+    if (pingThread) {
+        WaitForSingleObject(pingThread, 1500);
+        CloseHandle(pingThread);
+        pingThread = NULL;
     }
     if (recvThread) {
         WaitForSingleObject(recvThread, 2000);
@@ -272,6 +308,8 @@ static HRESULT connect_relay(void)
         return DPERR_UNAVAILABLE;
     }
     myPeer = (DWORD)atoi(peer);
+    if (GetEnvironmentVariableA("AOS_RELAY_LATENCY", line, sizeof(line)) && atoi(line) > 0)
+        latency = (DWORD)atoi(line);
     colon = strrchr(addr, ':');
     if (!colon || myPeer < 1 || myPeer > 255) { error("réglages du relais invalides"); return DPERR_UNAVAILABLE; }
     *colon = 0;
@@ -321,6 +359,7 @@ HRESULT WINAPI SPInit(LPSPINITDATA init)
     hr = connect_relay();
     if (FAILED(hr)) return hr;
     recvThread = CreateThread(NULL, 0, receive_loop, NULL, 0, NULL);
+    pingThread = CreateThread(NULL, 0, ping_loop, NULL, 0, NULL);
 
     init->lpCB->EnumSessions = cb_EnumSessions;
     init->lpCB->Reply = cb_Reply;

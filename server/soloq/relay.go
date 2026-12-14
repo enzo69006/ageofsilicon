@@ -23,6 +23,9 @@ import (
 
 const maxFrame = 1 << 20
 
+// peerEcho : trame renvoyée à son expéditeur (mesure de latence du fournisseur).
+const peerEcho = 254
+
 // maxPending borne ce qu'on garde pour un pair pas encore connecté (le jeu de
 // l'un démarre avant celui de l'autre).
 const maxPending = 1 << 20
@@ -108,10 +111,17 @@ func (s *Server) handleRelay(conn net.Conn, r *bufio.Reader) {
 		if _, err := io.ReadFull(r, frame[5:]); err != nil {
 			break
 		}
-		s.mu.Lock()
-		me.bytesIn += int64(n)
-		s.mu.Unlock()
 		to := int(hdr[4])
+		if to != peerEcho {
+			s.mu.Lock()
+			me.bytesIn += int64(n)
+			s.mu.Unlock()
+		}
+		if to == peerEcho { // mesure du temps d'aller-retour : renvoyée telle quelle
+			frame[4] = peerEcho
+			s.deliverConn(me, conn, frame)
+			continue
+		}
 		for q := 1; q <= 2; q++ {
 			if q != peer && (to == 0 || to == q) {
 				s.deliver(rm, q, frame)
@@ -173,6 +183,15 @@ func (s *Server) deliver(rm *relayMatch, to int, frame []byte) {
 
 // flushPending envoie au pair ce qui l'attendait, dans l'ordre, puis le
 // passe en écriture directe.
+func (s *Server) deliverConn(p *relayPeer, conn net.Conn, frame []byte) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	if _, err := conn.Write(frame); err != nil {
+		conn.Close()
+	}
+}
+
 func (s *Server) flushPending(rm *relayMatch, peer int) {
 	p := &rm.peers[peer-1]
 	p.mu.Lock()
