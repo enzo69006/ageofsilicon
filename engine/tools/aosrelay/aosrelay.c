@@ -71,6 +71,8 @@ static DWORD myPeer, nameServerPeer;
 static volatile LONG stopping;
 static DWORD latency = 50; /* ms, annoncée à DirectPlay (GetCaps) */
 static DWORD rttSum, rttCount, rttMax;
+/* temps passé dans HandleMessage (diagnostic de latence), en µs */
+static LONGLONG handleMaxUs, handleSumUs; static DWORD handleCount;
 static HANDLE pingThread;
 
 static void vlog(const char *fmt, va_list ap)
@@ -176,12 +178,23 @@ static DWORD WINAPI receive_loop(void *unused)
             rttSum += rtt; rttCount++;
             if (rtt > rttMax) rttMax = rtt;
             if (rttCount == 10) {
-                error("aller-retour relais : moyenne %lu ms, max %lu ms", rttSum / rttCount, rttMax);
+                error("aller-retour relais : moyenne %lu ms, max %lu ms ; DirectPlay : %lu messages, %lu µs en moyenne, max %lu µs",
+                      rttSum / rttCount, rttMax, handleCount,
+                      handleCount ? (DWORD)(handleSumUs / handleCount) : 0, (DWORD)handleMaxUs);
                 rttSum = rttCount = rttMax = 0;
+                handleSumUs = handleMaxUs = 0; handleCount = 0;
             }
         } else if (((AOSR_HEADER *)buf)->magic == AOSR_MAGIC) {
+            LARGE_INTEGER t0, t1, freq;
+            LONGLONG us;
             trace("<- pair %u, %lu octets", frame[4], size);
+            QueryPerformanceCounter(&t0);
             IDirectPlaySP_HandleMessage(sp, buf + sizeof(AOSR_HEADER), size - sizeof(AOSR_HEADER), buf);
+            QueryPerformanceCounter(&t1);
+            QueryPerformanceFrequency(&freq);
+            us = (t1.QuadPart - t0.QuadPart) * 1000000 / freq.QuadPart;
+            handleSumUs += us; handleCount++;
+            if (us > handleMaxUs) handleMaxUs = us;
         }
         free(buf);
     }
