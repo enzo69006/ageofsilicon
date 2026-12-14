@@ -61,6 +61,8 @@ Pseudo : 2 à 16 caractères `A-Z a-z 0-9 _ -`, sans tenir compte de la casse.
 
 Age of Empires et Rise of Rome jouent en ligne par DirectPlay (« Internet TCP/IP Connection For DirectPlay »). L'hôte doit recevoir **TCP et UDP 47624** et **TCP et UDP 2300 à 2400** (redirection de ports sur la box). Entre deux Mac du même réseau, rien à ouvrir.
 
-Le DirectPlay de Wine ne sait pas créer de partie TCP/IP (`dpwsockx` : « session creation is not yet supported ») et son lancement par lobby n'ouvre pas la connexion. Le moteur installe donc, comme le verbe `directplay` de winetricks, les DLL DirectPlay de Microsoft tirées du redistribuable DirectX de juin 2010 (`setup-prefix.sh directplay`, fait automatiquement au premier `launch.sh lobby`).
+Le DirectPlay de Wine ne sait pas créer de partie TCP/IP (`dpwsockx` : « session creation is not yet supported ») et son lancement par lobby n'ouvre pas la connexion. Le moteur installe donc, comme le verbe `directplay` de winetricks, les DLL DirectPlay de Microsoft tirées du redistribuable DirectX de février 2010 (`setup-prefix.sh directplay`, fait automatiquement au premier `launch.sh lobby`).
+
+Vérifié le 14/12 sur le Mac d'Enzo : Rise of Rome s'ouvre directement dans l'écran « Partie Multijoueur », en hôte. Le côté « rejoindre » reste à essayer avec un deuxième ordinateur.
 
 Le lanceur enregistre le jeu auprès de DirectPlay sous un GUID propre à Age of Silicon (réglage `LOBBY_APP_GUID` pour essayer le GUID d'origine du jeu).

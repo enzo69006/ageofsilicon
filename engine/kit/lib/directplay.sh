@@ -3,10 +3,14 @@
 # Le DirectPlay de Wine ne sait pas créer de partie TCP/IP (dpwsockx :
 # « session creation is not yet supported ») et son lancement par lobby
 # n'initialise pas la connexion. Comme winetricks (verbe directplay), on prend
-# les DLL de Microsoft dans le redistribuable DirectX de juin 2010.
+# les DLL de Microsoft dans dxnt.cab du redistribuable DirectX de février 2010
+# (celui de juin 2010 n'a pas de dxnt.cab). Le lien Microsoft d'origine ne
+# répond plus : copie de web.archive.org, puis miroir repris de winetricks.
 
-dx_url="https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe"
-dx_sha=053f76dcbb28802e23341b6a787e3b0791c0fa5c8d4d011b1044172dbf89c73b
+dx_name=directx_feb2010_redist.exe
+dx_urls="https://web.archive.org/web/20100205000000id_/https://download.microsoft.com/download/E/E/1/EE17FF74-6C45-4575-9CF4-7FC2597ACD18/directx_feb2010_redist.exe
+https://files.holarse-linuxgaming.de/mirrors/microsoft/directx_feb2010_redist.exe"
+dx_sha=f6d191e89a963d7cca34f169d30f49eab99c1ed3bb92da73ec43617caaa1e93f
 dp_files="dplaysvr.exe dplayx.dll dpmodemx.dll dpnet.dll dpnhpast.dll dpnhupnp.dll dpnsvr.exe dpwsockx.dll"
 dp_marker() { printf '%s/.aos-directplay' "$prefix"; }
 
@@ -22,11 +26,16 @@ dp_sysdir() {
 }
 
 install_directplay() {
-  local cache="$home/cache/directx_Jun2010_redist.exe" tmp sysdir f src
+  local cache="$home/cache/$dx_name" tmp sysdir f src url
   if [ ! -f "$cache" ] || [ "$(sha "$cache")" != "$dx_sha" ]; then
-    step "Téléchargement de DirectPlay (redistribuable DirectX de Microsoft, 95 Mo)"
-    curl -fL --retry 3 -o "$cache.part" "$dx_url" || die "téléchargement du redistribuable DirectX impossible"
-    [ "$(sha "$cache.part")" = "$dx_sha" ] || { rm -f "$cache.part"; die "redistribuable DirectX corrompu (empreinte inattendue)"; }
+    step "Téléchargement de DirectPlay (redistribuable DirectX de Microsoft, février 2010)"
+    for url in $dx_urls; do
+      rm -f "$cache.part"
+      curl -fL --retry 3 -o "$cache.part" "$url" && [ "$(sha "$cache.part")" = "$dx_sha" ] && break
+      printf 'note : %s indisponible ou différent, essai suivant\n' "$url"
+      rm -f "$cache.part"
+    done
+    [ -f "$cache.part" ] || die "téléchargement du redistribuable DirectX impossible"
     mv -f "$cache.part" "$cache"
   fi
 
