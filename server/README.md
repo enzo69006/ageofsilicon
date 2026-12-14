@@ -25,6 +25,16 @@ go run ./cmd/soloq-bot -name Bot -game aoe1-ror -outcome loss
 
 Le bot accepte la partie et déclare une défaite 5 s après ; cliquer « I won » dans l'app fait passer à 1016.
 
+Pour que le bot lance aussi sa propre copie du jeu (dans un deuxième préfixe Wine) et rejoigne la partie :
+
+```bash
+H2=/tmp/aos-home2   # dossier de données du bot, avec son préfixe et un lien vers le moteur
+go run ./cmd/soloq-bot -name Bot -game aoe1-ror -outcome loss -on-ready \
+  'sleep 20; AOS_HOME='"$H2"' bash <kit>/launch.sh lobby $SOLOQ_GAME "<dossier du jeu>" $SOLOQ_ROLE $SOLOQ_SESSION $SOLOQ_NAME $SOLOQ_HOST_IP'
+```
+
+Le bot déclare son résultat quand son jeu se ferme.
+
 ## Tests
 
 ```bash

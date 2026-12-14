@@ -2,6 +2,11 @@
 // puis déclare le résultat demandé, pour essayer la soloQ seul.
 //
 //	soloq-bot -server 127.0.0.1:7480 -name Bot -game aoe1-ror -outcome loss
+//
+// Avec -on-ready, il lance une commande quand la partie est prête (par exemple
+// une deuxième copie du jeu qui rejoint la partie) avec SOLOQ_ROLE,
+// SOLOQ_SESSION, SOLOQ_HOST_IP et SOLOQ_NAME dans l'environnement, et ne
+// déclare le résultat qu'une fois cette commande terminée.
 package main
 
 import (
@@ -10,6 +15,9 @@ import (
 	"flag"
 	"log"
 	"net"
+	"os"
+	"os/exec"
+	"sync"
 	"time"
 
 	"github.com/enzo69006/ageofsilicon/server/soloq"
@@ -22,6 +30,7 @@ func main() {
 	outcome := flag.String("outcome", "loss", "résultat déclaré : win, loss ou none")
 	host := flag.Bool("host", false, "accepte d'héberger")
 	after := flag.Duration("after", 5*time.Second, "délai avant de déclarer le résultat")
+	onReady := flag.String("on-ready", "", "commande (sh -c) lancée quand la partie est prête")
 	flag.Parse()
 
 	conn, err := net.Dial("tcp", *addr)
@@ -29,7 +38,10 @@ func main() {
 		log.Fatal(err)
 	}
 	enc := json.NewEncoder(conn)
+	var mu sync.Mutex
 	send := func(m soloq.Msg) {
+		mu.Lock()
+		defer mu.Unlock()
 		if err := enc.Encode(m); err != nil {
 			log.Fatal(err)
 		}
@@ -54,10 +66,23 @@ func main() {
 		case "match_found":
 			send(soloq.Msg{Type: "accept", Match: m.Match})
 		case "match_ready":
-			if *outcome != "none" {
-				id := m.Match
-				time.AfterFunc(*after, func() { send(soloq.Msg{Type: "result", Match: id, Outcome: *outcome}) })
-			}
+			m := m
+			go func() {
+				if *onReady != "" {
+					cmd := exec.Command("sh", "-c", *onReady)
+					cmd.Env = append(os.Environ(), "SOLOQ_ROLE="+m.Role, "SOLOQ_SESSION="+m.Session,
+						"SOLOQ_HOST_IP="+m.HostIP, "SOLOQ_NAME="+*name, "SOLOQ_GAME="+m.Game)
+					cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+					log.Printf("lance : %s", *onReady)
+					if err := cmd.Run(); err != nil {
+						log.Printf("commande : %v", err)
+					}
+				}
+				if *outcome != "none" {
+					time.Sleep(*after)
+					send(soloq.Msg{Type: "result", Match: m.Match, Outcome: *outcome})
+				}
+			}()
 		case "rated", "disputed":
 			send(soloq.Msg{Type: "queue", Game: *game, HostOK: *host})
 		case "error":
