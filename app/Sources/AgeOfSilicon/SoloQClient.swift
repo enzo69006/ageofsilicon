@@ -25,6 +25,7 @@ struct SoloQMessage: Codable, Sendable {
     var outcome: String?
     var rating: Int?
     var delta: Int?
+    var auto: Bool?
     var reason: String?
     var message: String?
 

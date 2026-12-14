@@ -16,6 +16,8 @@
  *   AOS_RELAY_SESSION  GUID de la partie ({…}, donné par le serveur)
  *   AOS_RELAY_PEER     1 ou 2
  *   AOS_RELAY_LATENCY  latence annoncée à DirectPlay, en ms (défaut 50)
+ *   AOS_RESULT_HOOK    (essais) emplacement de set_game_status dans un exe
+ *                      inconnu : « vt1[,vt2]:index:off_name:off_status » (hexa)
  *   AOS_RELAY_LOG      fichier journal (chemin Windows ; erreurs, et trace
  *                      détaillée si AOS_RELAY_TRACE est posé)
  *
@@ -23,6 +25,13 @@
  * « AOSR1 <session> <pair>\n », réponse « OK\n », puis des trames
  * [longueur u32 LE][pair u8][données] dans les deux sens (pair de destination
  * à l'envoi, 0 = tous les autres ; pair d'origine à la réception).
+ *
+ * Résultat automatique : le fournisseur est chargé dans le jeu. Il remplace,
+ * dans la vtable des joueurs, RGE_Player::set_game_status (état 1 = victoire,
+ * 2 = défaite ; voir la décompilation CC0 github.com/dcostap/aoe1-decomp) par
+ * une fonction qui appelle l'originale puis envoie au serveur (pair 253)
+ * « R <nom du joueur> <état> ». Les deux jeux calculent la même partie : le
+ * serveur classe quand ils sont d'accord.
  *
  * Copyright 2026 Age of Silicon. LGPL-2.1 ou ultérieure (comme les patchs
  * Wine du projet) ; l'interface DPSP vient de l'en-tête de Wine.
@@ -38,6 +47,7 @@
 
 #define AOSR_MAGIC 0x52534F41 /* "AOSR" */
 #define MAX_FRAME (1024 * 1024)
+#define PEER_SERVER 253 /* trame pour le serveur lui-même (résultat) */
 #define PEER_ECHO 254 /* le relais renvoie la trame à l'expéditeur : mesure du temps d'aller-retour */
 
 #pragma pack(push, 1)
@@ -187,6 +197,89 @@ static DWORD WINAPI ping_loop(void *unused)
         relay_send(PEER_ECHO, msg, sizeof(msg));
     }
     return 0;
+}
+
+
+/* ---- Résultat automatique ---------------------------------------------- */
+
+typedef void(__fastcall *set_game_status_fn)(void *self, void *edx, unsigned char status);
+
+typedef struct {
+    DWORD timestamp;      /* TimeDateStamp de l'en-tête PE de l'exe */
+    DWORD vtables[4];     /* VA des vtables de joueurs (0 = fin) */
+    DWORD index;          /* entrée de set_game_status dans la vtable */
+    DWORD offName;        /* char *name dans l'objet joueur */
+    DWORD offStatus;      /* unsigned char game_status */
+} GAME_LAYOUT;
+
+/* Exécutables connus (rempli à partir de la rétro-ingénierie). */
+static const GAME_LAYOUT knownLayouts[] = {
+    { 0, { 0 }, 0, 0, 0 },
+};
+
+static GAME_LAYOUT layout;
+static set_game_status_fn origSetGameStatus[4];
+
+static void report_status(void *self, unsigned char status)
+{
+    char msg[8 + 64];
+    const char *name = *(const char **)((char *)self + layout.offName);
+    int n;
+    if (IsBadReadPtr(name, 1)) return;
+    n = snprintf(msg + 8, sizeof(msg) - 8, "R %.32s %u", name, status);
+    if (n <= 0) return;
+    error("résultat vu dans le jeu : %s %s", name, status == 1 ? "gagne" : "perd");
+    relay_send(PEER_SERVER, msg, 8 + n);
+}
+
+#define HOOK(i) \
+    static void __fastcall hook_set_game_status_##i(void *self, void *edx, unsigned char status) \
+    { \
+        unsigned char before = *((unsigned char *)self + layout.offStatus), after; \
+        origSetGameStatus[i](self, edx, status); \
+        after = *((unsigned char *)self + layout.offStatus); \
+        if (after != before && (after == 1 || after == 2)) report_status(self, after); \
+    }
+HOOK(0) HOOK(1) HOOK(2) HOOK(3)
+static set_game_status_fn hooks[4] = {
+    hook_set_game_status_0, hook_set_game_status_1, hook_set_game_status_2, hook_set_game_status_3 };
+
+static BOOL parse_layout_env(GAME_LAYOUT *l)
+{
+    char v[256], *p, *tok;
+    int i = 0;
+    if (!GetEnvironmentVariableA("AOS_RESULT_HOOK", v, sizeof(v))) return FALSE;
+    memset(l, 0, sizeof(*l));
+    p = strchr(v, ':');
+    if (!p) return FALSE;
+    *p++ = 0;
+    for (tok = strtok(v, ","); tok && i < 4; tok = strtok(NULL, ",")) l->vtables[i++] = strtoul(tok, NULL, 16);
+    return sscanf(p, "%lx:%lx:%lx", &l->index, &l->offName, &l->offStatus) == 3 && i > 0;
+}
+
+static void install_result_hook(void)
+{
+    HMODULE exe = GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)((char *)exe + ((IMAGE_DOS_HEADER *)exe)->e_lfanew);
+    DWORD stamp = nt->FileHeader.TimeDateStamp, base = nt->OptionalHeader.ImageBase, old;
+    unsigned i;
+
+    if (!parse_layout_env(&layout)) {
+        for (i = 0; i < sizeof(knownLayouts) / sizeof(knownLayouts[0]); i++)
+            if (knownLayouts[i].timestamp && knownLayouts[i].timestamp == stamp) layout = knownLayouts[i];
+    }
+    if (!layout.vtables[0]) {
+        error("exe inconnu (horodatage PE 0x%08lx) : pas de résultat automatique", stamp);
+        return;
+    }
+    for (i = 0; i < 4 && layout.vtables[i]; i++) {
+        void **slot = (void **)((char *)exe + (layout.vtables[i] - base) + layout.index * 4);
+        if (!VirtualProtect(slot, 4, PAGE_READWRITE, &old)) continue;
+        origSetGameStatus[i] = (set_game_status_fn)*slot;
+        *slot = (void *)hooks[i];
+        VirtualProtect(slot, 4, old, &old);
+    }
+    error("résultat automatique actif (vtable 0x%08lx, entrée %lu)", layout.vtables[0], layout.index);
 }
 
 /* Pair qui héberge le joueur idPlayer (0 si inconnu). */
@@ -360,6 +453,7 @@ HRESULT WINAPI SPInit(LPSPINITDATA init)
     if (FAILED(hr)) return hr;
     recvThread = CreateThread(NULL, 0, receive_loop, NULL, 0, NULL);
     pingThread = CreateThread(NULL, 0, ping_loop, NULL, 0, NULL);
+    install_result_hook();
 
     init->lpCB->EnumSessions = cb_EnumSessions;
     init->lpCB->Reply = cb_Reply;

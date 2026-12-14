@@ -41,6 +41,7 @@ type Msg struct {
 	Outcome  string    `json:"outcome,omitempty"` // "win" ou "loss"
 	Rating   int       `json:"rating,omitempty"`
 	Delta    int       `json:"delta,omitempty"`
+	Auto     bool      `json:"auto,omitempty"` // résultat lu dans le jeu, pas déclaré
 
 	// match_cancelled / error
 	Reason  string `json:"reason,omitempty"`

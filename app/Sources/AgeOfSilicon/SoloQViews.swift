@@ -275,7 +275,7 @@ struct SoloQMatch: View {
                             .disabled(m.hostIP.isEmpty)
                         }
                     }
-                    Step(n: 2, text: "When the game is over, report the result. Both reports must agree for the game to be rated.")
+                    Step(n: 2, text: "The result is read from the game when it ends. Report it here only if nothing happens after the game.")
                 }
                 HStack(spacing: 12) {
                     Button {

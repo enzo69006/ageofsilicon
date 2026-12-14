@@ -23,6 +23,11 @@ import (
 
 const maxFrame = 1 << 20
 
+// peerServer : trame pour le serveur lui-même. Après l'en-tête du fournisseur
+// (8 octets), une ligne « R <pseudo> <état> » : le jeu a vu ce joueur passer à
+// l'état 1 (victoire) ou 2 (défaite).
+const peerServer = 253
+
 // peerEcho : trame renvoyée à son expéditeur (mesure de latence du fournisseur).
 const peerEcho = 254
 
@@ -122,6 +127,10 @@ func (s *Server) handleRelay(conn net.Conn, r *bufio.Reader) {
 			s.deliverConn(me, conn, frame)
 			continue
 		}
+		if to == peerServer {
+			s.relayReport(f[1], peer, frame[5:])
+			continue
+		}
 		for q := 1; q <= 2; q++ {
 			if q != peer && (to == 0 || to == q) {
 				s.deliver(rm, q, frame)
@@ -137,6 +146,28 @@ func (s *Server) handleRelay(conn net.Conn, r *bufio.Reader) {
 	s.mu.Unlock()
 	log.Printf("relais %s : pair %d parti après %s, %d octets envoyés", f[1], peer,
 		time.Since(since).Round(time.Second), sent)
+}
+
+func (s *Server) relayReport(session string, peer int, data []byte) {
+	if len(data) < 8 {
+		return
+	}
+	f := strings.Fields(string(data[8:]))
+	if len(f) != 3 || f[0] != "R" {
+		return
+	}
+	status, err := strconv.Atoi(f[2])
+	if err != nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.matches {
+		if m.ready && strings.EqualFold(m.session, session) {
+			s.autoResult(m, peer, f[1], status)
+			return
+		}
+	}
 }
 
 // attachRelay inscrit la connexion du pair dans la partie prête de ce GUID.

@@ -21,7 +21,8 @@ Pas de compte pour l'instant : un pseudo choisi dans l'app (gardé dans ses pré
 4. Partie trouvée (`match_found`) : 20 s pour accepter. Qui refuse ou laisse passer le délai sort de la file ; l'autre y retourne à sa place.
 5. Les deux ont accepté (`match_ready`) : l'hôte (celui qui crée la partie DirectPlay) est le plus ancien en file, ou celui qui a mis `host_ok` (l'app ne le met plus : avec le relais, ça ne change rien). L'adresse donnée est l'IP publique de l'hôte vue par le serveur, ou son IP locale si les deux joueurs ont la même IP publique (même réseau).
    Le serveur donne aussi aux deux un GUID de partie (`session`) : l'app lance aussitôt `launch.sh lobby`, qui ouvre le jeu chez l'hôte dans une partie créée avec ce GUID, et chez l'autre connecté à cette partie à l'adresse de l'hôte. Plus de menus à traverser.
-6. Après la partie, chacun déclare `win` ou `loss`. Si les deux déclarations concordent, le classement change (Elo, K = 32) ; sinon la partie est contestée et ne compte pas. Les déclarations restent possibles 6 h, même après une reconnexion.
+6. Résultat automatique : le fournisseur du relais, chargé dans le jeu, intercepte `RGE_Player::set_game_status` (1 = victoire, 2 = défaite) et envoie au serveur (trame au pair 253 : « R <pseudo> <état> ») ce que voit le jeu. Les deux jeux calculent la même partie : s'ils sont d'accord, elle est classée ; si l'un ne dit rien pendant 30 s, on garde l'autre ; s'ils se contredisent, elle est contestée. Il faut connaître l'emplacement de cette fonction dans l'exécutable (table du fournisseur, par horodatage PE).
+7. Sinon, après la partie, chacun déclare `win` ou `loss`. Si les deux déclarations concordent, le classement change (Elo, K = 32) ; sinon la partie est contestée et ne compte pas. Les déclarations restent possibles 6 h, même après une reconnexion.
 
 ## Protocole
 
@@ -50,7 +51,7 @@ TCP, port 7480 par défaut. Un objet JSON par ligne (`\n`) dans chaque sens, cha
 | `match_cancelled` | `match`, `reason` | `declined`, `timeout` (pour soi) ; `opponent_declined`, `opponent_timeout`, `opponent_disconnected` (suivi de `queued`) |
 | `match_ready` | `match`, `game`, `role` (`host` / `join`), `host_ip`, `session` (GUID `{…}`), `relay` (port, 0 = pas de relais), `peer` (1 = hôte, 2 = l'autre), `opponent` | les deux ont accepté |
 | `result_pending` | `match` | résultat reçu, en attente de l'adversaire |
-| `rated` | `match`, `game`, `rating`, `delta`, `ratings` | partie classée |
+| `rated` | `match`, `game`, `rating`, `delta`, `auto` (résultat lu dans le jeu), `ratings` | partie classée |
 | `disputed` | `match`, `message` | déclarations contradictoires, partie non classée |
 | `pong` | | réponse à `ping` |
 | `error` | `message`, `reason` (facultatif) | avec `reason` (`version`, `bad_name`, `name_taken`), le serveur ferme la connexion |

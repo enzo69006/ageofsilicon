@@ -116,3 +116,58 @@ func TestRelay(t *testing.T) {
 		t.Fatalf("stats : %+v", st)
 	}
 }
+
+// readyMatch met Alice et Bob dans une partie prête et rend leurs messages
+// match_ready et l'adresse du relais.
+func readyMatch(t *testing.T) (*Server, *clock, *tc, *tc, Msg, Msg, string) {
+	t.Helper()
+	s, ck, addr := setup(t)
+	a, b := dial(t, addr, "Alice", ""), dial(t, addr, "Bob", "")
+	for _, x := range []*tc{a, b} {
+		x.send(Msg{Type: "queue", Game: "aoe1-ror"})
+		x.expect("queued")
+	}
+	s.Tick()
+	id := a.expect("match_found").Match
+	b.expect("match_found")
+	a.send(Msg{Type: "accept", Match: id})
+	b.send(Msg{Type: "accept", Match: id})
+	return s, ck, a, b, a.expect("match_ready"), b.expect("match_ready"), addr
+}
+
+func report(t *testing.T, addr string, ready Msg, line string) {
+	t.Helper()
+	c, _ := relayDial(t, addr, ready.Session, ready.Peer)
+	relaySend(t, c, 253, "AOSRxxxx"+line)
+}
+
+func TestAutoResultAgreed(t *testing.T) {
+	_, _, a, b, ra, rb, addr := readyMatch(t)
+	report(t, addr, ra, "R Bob 2")   // le jeu d'Alice voit Bob perdre
+	report(t, addr, rb, "R Alice 1") // celui de Bob voit Alice gagner
+	wa, wb := a.expect("rated"), b.expect("rated")
+	if !wa.Auto || wa.Delta != 16 || wb.Delta != -16 {
+		t.Fatalf("%+v %+v", wa, wb)
+	}
+}
+
+func TestAutoResultSingleAfterGrace(t *testing.T) {
+	s, ck, a, b, ra, _, addr := readyMatch(t)
+	report(t, addr, ra, "R Alice 2") // Alice abandonne, Bob ne dit rien
+	time.Sleep(50 * time.Millisecond)
+	s.Tick()
+	ck.add(AutoGrace + time.Second)
+	s.Tick()
+	if m := b.expect("rated"); m.Delta != 16 || !m.Auto {
+		t.Fatalf("%+v", m)
+	}
+	a.expect("rated")
+}
+
+func TestAutoResultContradiction(t *testing.T) {
+	_, _, a, b, ra, rb, addr := readyMatch(t)
+	report(t, addr, ra, "R Alice 1")
+	report(t, addr, rb, "R Bob 1")
+	a.expect("disputed")
+	b.expect("disputed")
+}

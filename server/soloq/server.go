@@ -68,6 +68,8 @@ type match struct {
 	created  time.Time
 
 	session string      // GUID DirectPlay de la partie
+	auto    [2]int      // vainqueur vu par le jeu de chaque joueur (index+1, 0 = rien encore)
+	autoAt  time.Time   // premier résultat automatique reçu
 	host    int         // index (0 ou 1) de celui qui crée la partie : pair 1 du relais
 	relay   *relayMatch // trafic du jeu relayé (relay.go)
 }
@@ -306,6 +308,13 @@ func (s *Server) Tick() {
 	now := s.now()
 
 	for id, m := range s.matches {
+		if m.ready && !m.done && !m.autoAt.IsZero() && now.Sub(m.autoAt) >= AutoGrace {
+			w := m.auto[0]
+			if w == 0 {
+				w = m.auto[1]
+			}
+			s.rate(m, w-1, true)
+		}
 		switch {
 		case !m.ready && !m.done && now.After(m.deadline):
 			s.cancel(m, [2]bool{!m.accepted[0], !m.accepted[1]}, "timeout")
@@ -460,13 +469,70 @@ func (s *Server) result(c *client, msg Msg) {
 	if m.reports[1] == "win" {
 		w = 1
 	}
+	s.rate(m, w, false)
+}
+
+// rate classe la partie : le joueur w (0 ou 1) l'a gagnée.
+func (s *Server) rate(m *match, w int, auto bool) {
+	m.done = true
 	wr, lr, delta, err := s.store.Apply(m.game, m.names[w], m.names[1-w])
 	if err != nil {
 		log.Printf("saving ratings: %v", err)
 	}
-	s.sendTo(m.names[w], Msg{Type: "rated", Match: m.id, Game: m.game, Rating: wr.Rating, Delta: delta, Ratings: s.store.All(m.names[w])})
-	s.sendTo(m.names[1-w], Msg{Type: "rated", Match: m.id, Game: m.game, Rating: lr.Rating, Delta: -delta, Ratings: s.store.All(m.names[1-w])})
-	log.Printf("match %s: %s beat %s (±%d)", m.id, m.names[w], m.names[1-w], delta)
+	s.sendTo(m.names[w], Msg{Type: "rated", Match: m.id, Game: m.game, Rating: wr.Rating, Delta: delta, Auto: auto, Ratings: s.store.All(m.names[w])})
+	s.sendTo(m.names[1-w], Msg{Type: "rated", Match: m.id, Game: m.game, Rating: lr.Rating, Delta: -delta, Auto: auto, Ratings: s.store.All(m.names[1-w])})
+	how := "déclaré"
+	if auto {
+		how = "automatique"
+	}
+	log.Printf("match %s: %s beat %s (±%d, résultat %s)", m.id, m.names[w], m.names[1-w], delta, how)
+}
+
+// AutoGrace : délai pendant lequel le second joueur peut contredire le
+// résultat automatique envoyé par le premier.
+var AutoGrace = 30 * time.Second
+
+// autoResult enregistre ce que le jeu d'un des joueurs (pair reporter) a vu :
+// le joueur name est passé à l'état status (1 = victoire, 2 = défaite). Les
+// deux jeux calculent la même partie (lockstep) : s'ils sont d'accord, la
+// partie est classée ; si l'un ne dit rien pendant AutoGrace, on garde
+// l'autre ; s'ils se contredisent, elle est contestée.
+func (s *Server) autoResult(m *match, reporter int, name string, status int) {
+	if m.done || !m.ready {
+		return
+	}
+	i := m.index(name)
+	if i < 0 || (status != 1 && status != 2) {
+		return
+	}
+	w := i
+	if status == 2 {
+		w = 1 - i
+	}
+	r := 0
+	if peerOf(1, m.host) == reporter {
+		r = 1
+	}
+	if m.auto[r] != 0 {
+		return // seul le premier changement d'état vu par chaque jeu compte
+	}
+	m.auto[r] = w + 1
+	log.Printf("match %s: le jeu de %s voit %s %s", m.id, m.names[r], name, map[int]string{1: "gagner", 2: "perdre"}[status])
+	if m.autoAt.IsZero() {
+		m.autoAt = s.now()
+	}
+	if m.auto[1-r] == 0 {
+		return
+	}
+	if m.auto[0] == m.auto[1] {
+		s.rate(m, w, true)
+		return
+	}
+	m.done = true
+	for _, n := range m.names {
+		s.sendTo(n, Msg{Type: "disputed", Match: m.id, Message: "the two games did not see the same result, no rating change"})
+	}
+	log.Printf("match %s disputed (résultats automatiques contradictoires)", m.id)
 }
 
 func newID() string {

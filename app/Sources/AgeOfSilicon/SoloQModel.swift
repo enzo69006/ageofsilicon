@@ -251,6 +251,7 @@ final class SoloQModel {
             ratings = m.ratings ?? ratings
             let d = m.delta ?? 0
             lastResult = "\(d >= 0 ? "Victory" : "Defeat") · \(d >= 0 ? "+" : "")\(d) → \(m.rating ?? record.rating)"
+                + (m.auto == true ? " · read from the game" : "")
             match = nil
             phase = .lobby
         case "disputed":
