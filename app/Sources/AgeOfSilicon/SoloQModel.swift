@@ -38,7 +38,7 @@ final class SoloQModel {
         var reported: String?   // "win" / "loss" une fois déclaré
     }
 
-    static let defaultServer = "127.0.0.1:7480"
+    static let defaultServer = "87.106.7.52:7480"   // VPS d'Enzo (file + relais 7481)
     static let protocolVersion = 1
 
     private let defaults = UserDefaults.standard
