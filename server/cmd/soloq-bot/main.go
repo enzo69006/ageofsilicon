@@ -5,7 +5,8 @@
 //
 // Avec -on-ready, il lance une commande quand la partie est prête (par exemple
 // une deuxième copie du jeu qui rejoint la partie) avec SOLOQ_ROLE,
-// SOLOQ_SESSION, SOLOQ_HOST_IP et SOLOQ_NAME dans l'environnement, et ne
+// SOLOQ_SESSION, SOLOQ_HOST_IP, SOLOQ_NAME, SOLOQ_GAME, SOLOQ_RELAY (hôte:port,
+// vide sans relais) et SOLOQ_PEER dans l'environnement, et ne
 // déclare le résultat qu'une fois cette commande terminée.
 package main
 
@@ -17,6 +18,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"strconv"
 	"sync"
 	"time"
 
@@ -70,8 +72,14 @@ func main() {
 			go func() {
 				if *onReady != "" {
 					cmd := exec.Command("sh", "-c", *onReady)
+					relay := ""
+					if m.Relay > 0 {
+						host, _, _ := net.SplitHostPort(*addr)
+						relay = net.JoinHostPort(host, strconv.Itoa(m.Relay))
+					}
 					cmd.Env = append(os.Environ(), "SOLOQ_ROLE="+m.Role, "SOLOQ_SESSION="+m.Session,
-						"SOLOQ_HOST_IP="+m.HostIP, "SOLOQ_NAME="+*name, "SOLOQ_GAME="+m.Game)
+						"SOLOQ_HOST_IP="+m.HostIP, "SOLOQ_NAME="+*name, "SOLOQ_GAME="+m.Game,
+						"SOLOQ_RELAY="+relay, "SOLOQ_PEER="+strconv.Itoa(m.Peer))
 					cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 					log.Printf("lance : %s", *onReady)
 					if err := cmd.Run(); err != nil {

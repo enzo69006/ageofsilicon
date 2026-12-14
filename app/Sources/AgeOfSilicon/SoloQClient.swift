@@ -20,6 +20,8 @@ struct SoloQMessage: Codable, Sendable {
     var role: String?
     var hostIp: String?
     var session: String?
+    var relay: Int?
+    var peer: Int?
     var outcome: String?
     var rating: Int?
     var delta: Int?

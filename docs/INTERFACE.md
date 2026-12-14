@@ -30,7 +30,7 @@ Code de sortie 0 : succès. Autre : échec (le message est dans la dernière lig
 | `install-engine.sh --update-x87` | met à jour x87sidecar seulement |
 | `setup-prefix.sh init\|update\|reset` | préfixe Wine `$AOS_HOME/prefix` |
 | `launch.sh play <id> <dossier> [args…]` | lance le jeu ; revient quand il se ferme |
-| `launch.sh lobby <id> <dossier> host\|join <guid> <pseudo> [ip]` | lance le jeu directement dans une partie multijoueur TCP/IP (soloQ, lobby DirectPlay) ; installe DirectPlay au besoin ; revient quand il se ferme |
+| `launch.sh lobby <id> <dossier> host\|join <guid> <pseudo> [ip\|-] [relais hôte:port] [pair]` | lance le jeu directement dans une partie multijoueur (soloQ, lobby DirectPlay), par le relais si on le donne, sinon en TCP/IP vers l'IP de l'hôte ; installe DirectPlay (et le fournisseur du relais) au besoin ; revient quand il se ferme |
 | `setup-prefix.sh directplay` | installe le DirectPlay de Microsoft dans le préfixe (télécharge le redistribuable DirectX de février 2010) |
 | `launch.sh stop` | arrête tout ce qui tourne dans le préfixe |
 | `covers.sh <id> <dossier>` | extrait l'écran-titre du jeu installé en JPEG dans `$AOS_HOME/cache/covers/` et affiche son chemin ; code 3 = pas de couverture connue |

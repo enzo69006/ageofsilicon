@@ -95,7 +95,8 @@ struct ContentView: View {
             guard id != nil, let m = soloQ.match, !m.session.isEmpty,
                   let game = model.games.first(where: { $0.id == m.game }),
                   model.engineInstalled, !model.isBusy, model.folder(for: game) != nil else { return }
-            model.playLobby(game, host: m.isHost, session: m.session, player: soloQ.playerName, hostIP: m.hostIP)
+            model.playLobby(game, host: m.isHost, session: m.session, player: soloQ.playerName,
+                            hostIP: m.hostIP, relay: m.relay, peer: m.peer)
         }
         .alert("Error", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) { model.error = nil }

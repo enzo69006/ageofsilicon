@@ -36,6 +36,8 @@ type Msg struct {
 	Role     string    `json:"role,omitempty"`    // "host" ou "join"
 	HostIP   string    `json:"host_ip,omitempty"`
 	Session  string    `json:"session,omitempty"` // GUID DirectPlay de la partie, {…}
+	Relay    int       `json:"relay,omitempty"`   // port du relais sur le même hôte (0 : pas de relais)
+	Peer     int       `json:"peer,omitempty"`    // numéro de pair dans le relais (1 = hôte)
 	Outcome  string    `json:"outcome,omitempty"` // "win" ou "loss"
 	Rating   int       `json:"rating,omitempty"`
 	Delta    int       `json:"delta,omitempty"`

@@ -152,10 +152,14 @@ final class AppModel {
 
     /// Lance le jeu directement dans une partie multijoueur TCP/IP (soloQ) :
     /// `launch.sh lobby`, qui passe par le lobby DirectPlay.
-    func playLobby(_ game: Game, host: Bool, session: String, player: String, hostIP: String) {
+    /// Avec `relay` (« hôte:port »), le trafic du jeu passe par le relais du
+    /// serveur soloQ (aucun port à ouvrir) ; sinon connexion directe à hostIP.
+    func playLobby(_ game: Game, host: Bool, session: String, player: String, hostIP: String,
+                   relay: String? = nil, peer: Int = 1) {
         guard let folder = folder(for: game) else { chooseFolder(for: game); return }
-        var args = ["lobby", game.id, folder.path, host ? "host" : "join", session, player]
-        if !host { args.append(hostIP) }
+        var args = ["lobby", game.id, folder.path, host ? "host" : "join", session, player,
+                    host || hostIP.isEmpty ? "-" : hostIP]
+        if let relay { args += [relay, String(peer)] }
         run("launch.sh", args, title: host ? "Creating the match in \(game.name)" : "Joining the match in \(game.name)")
     }
 

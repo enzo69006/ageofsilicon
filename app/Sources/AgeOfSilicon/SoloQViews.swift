@@ -140,13 +140,6 @@ struct SoloQLobby: View {
                         Text("Game folder not chosen yet").font(.system(size: 12)).foregroundStyle(.orange)
                     }
                 }
-                Row(label: "HOSTING") {
-                    Text(soloQ.canHost ? "I can host (ports 2300–2400 and 47624 open)" : "Prefer joining")
-                        .font(.system(size: 13))
-                    Spacer()
-                    Toggle("", isOn: $soloQ.canHost)
-                        .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
-                }
             }
             HStack(spacing: 12) {
                 Button {
@@ -260,19 +253,27 @@ struct SoloQMatch: View {
                     Step(n: 1, text: m.isHost
                          ? "\(game?.name ?? m.game) opens directly in the multiplayer game you host. Wait for \(m.opponent.name), then start."
                          : "\(game?.name ?? m.game) opens directly in \(m.opponent.name)'s multiplayer game.")
-                    Row(label: "HOST IP") {
-                        Text(m.hostIP.isEmpty ? "unknown" : m.hostIP)
-                            .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                            .textSelection(.enabled)
-                        Spacer()
-                        Text(m.isHost ? "ports 2300–2400 and 47624 must reach this Mac" : "if the game does not connect: Multiplayer → TCP/IP → Join")
-                            .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
-                        Button("Copy") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(m.hostIP, forType: .string)
+                    if let relay = m.relay {
+                        Row(label: "NETWORK") {
+                            Text("Through the SoloQ relay (\(relay)): no port to open")
+                                .font(.system(size: 13))
+                            Spacer()
                         }
-                        .buttonStyle(GhostButton())
-                        .disabled(m.hostIP.isEmpty)
+                    } else {
+                        Row(label: "HOST IP") {
+                            Text(m.hostIP.isEmpty ? "unknown" : m.hostIP)
+                                .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                                .textSelection(.enabled)
+                            Spacer()
+                            Text(m.isHost ? "ports 2300–2400 and 47624 must reach this Mac" : "if the game does not connect: Multiplayer → TCP/IP → Join")
+                                .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                            Button("Copy") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(m.hostIP, forType: .string)
+                            }
+                            .buttonStyle(GhostButton())
+                            .disabled(m.hostIP.isEmpty)
+                        }
                     }
                     Step(n: 2, text: "When the game is over, report the result. Both reports must agree for the game to be rated.")
                 }
@@ -280,7 +281,8 @@ struct SoloQMatch: View {
                     Button {
                         if let game {
                             model.playLobby(game, host: m.isHost, session: m.session,
-                                            player: soloQ.playerName, hostIP: m.hostIP)
+                                            player: soloQ.playerName, hostIP: m.hostIP,
+                                            relay: m.relay, peer: m.peer)
                         }
                     } label: {
                         Label(model.isBusy ? "IN GAME" : "LAUNCH GAME", systemImage: "play.fill")

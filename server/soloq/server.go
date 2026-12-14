@@ -65,6 +65,10 @@ type match struct {
 	done     bool
 	reports  [2]string
 	created  time.Time
+
+	session string      // GUID DirectPlay de la partie
+	host    int         // index (0 ou 1) de celui qui crée la partie : pair 1 du relais
+	relay   *relayMatch // trafic du jeu relayé (relay.go)
 }
 
 func (m *match) index(name string) int {
@@ -85,6 +89,9 @@ type Server struct {
 	clients    map[string]*client // pseudo en minuscules
 	matches    map[string]*match
 	lastStatus time.Time
+
+	// RelayPort est le port du relais annoncé aux joueurs (0 : pas de relais).
+	RelayPort int
 }
 
 // New crée un serveur sur ce stockage de classements.
@@ -383,7 +390,7 @@ func (s *Server) start(m *match) {
 	if h.ip == j.ip && h.lanIP != "" {
 		hostIP = h.lanIP // même réseau (même adresse publique) : adresse locale
 	}
-	session := newGUID()
+	m.session, m.host = newGUID(), host
 	for i, c := range m.players {
 		o := m.players[1-i]
 		role := "join"
@@ -391,7 +398,8 @@ func (s *Server) start(m *match) {
 			role = "host"
 		}
 		c.pending = nil
-		s.send(c, Msg{Type: "match_ready", Match: m.id, Game: m.game, Role: role, HostIP: hostIP, Session: session,
+		s.send(c, Msg{Type: "match_ready", Match: m.id, Game: m.game, Role: role, HostIP: hostIP, Session: m.session,
+			Relay: s.RelayPort, Peer: peerOf(i, host),
 			Opponent: &Opponent{Name: o.name, Rating: s.store.Get(m.game, o.name).Rating}})
 	}
 	m.players = [2]*client{}
@@ -444,6 +452,14 @@ func newID() string {
 	b := make([]byte, 6)
 	rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// peerOf : numéro de pair du joueur i dans le relais (1 = hôte, 2 = l'autre).
+func peerOf(i, host int) int {
+	if i == host {
+		return 1
+	}
+	return 2
 }
 
 // newGUID rend un GUID aléatoire au format Windows ({XXXXXXXX-XXXX-…}) :

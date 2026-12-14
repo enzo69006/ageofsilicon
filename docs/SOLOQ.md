@@ -9,7 +9,7 @@ La soloQ met deux joueurs seuls en face l'un de l'autre, à niveau proche, et ti
 | le moteur | `launch.sh lobby` : ouvre le jeu directement dans la partie (lobby DirectPlay, `engine/tools/aos-lobby.c`) |
 | le jeu | la partie elle-même, en multijoueur TCP/IP DirectPlay : un joueur héberge, l'autre rejoint |
 
-Le serveur ne relaie pas encore le trafic du jeu : il donne seulement l'adresse de l'hôte. L'hôte doit donc être joignable (ports DirectPlay ouverts, voir plus bas). Un relais sur le VPS est la suite prévue.
+Le trafic du jeu passe par le **relais** du serveur (port 7481 par défaut) : chaque joueur n'ouvre qu'une connexion sortante, donc aucun port à ouvrir chez personne, et peu importe qui héberge. Côté jeu, c'est un fournisseur DirectPlay à nous (`engine/tools/aosrelay`), que le lobby choisit à la place de « TCP/IP ». Sans relais (`-relay ""`), on retombe sur la connexion directe à l'IP de l'hôte.
 
 Pas de compte pour l'instant : un pseudo choisi dans l'app (gardé dans ses préférences), unique parmi les joueurs connectés. N'importe qui peut prendre le pseudo d'un autre quand celui-ci est hors ligne.
 
@@ -19,7 +19,7 @@ Pas de compte pour l'instant : un pseudo choisi dans l'app (gardé dans ses pré
 2. Le joueur choisit un jeu et se met en file (`queue`). Le serveur envoie l'état de la file toutes les 5 s (`status`).
 3. Toutes les 250 ms, le serveur apparie, du plus ancien au plus récent dans la file, avec l'adversaire le plus proche en classement. L'écart permis est de 100 points, +5 par seconde d'attente, au plus 800.
 4. Partie trouvée (`match_found`) : 20 s pour accepter. Qui refuse ou laisse passer le délai sort de la file ; l'autre y retourne à sa place.
-5. Les deux ont accepté (`match_ready`) : l'hôte est celui qui a coché « I can host » (le plus ancien en file si les deux ou aucun). L'adresse donnée est l'IP publique de l'hôte vue par le serveur, ou son IP locale si les deux joueurs ont la même IP publique (même réseau).
+5. Les deux ont accepté (`match_ready`) : l'hôte (celui qui crée la partie DirectPlay) est le plus ancien en file, ou celui qui a mis `host_ok` (l'app ne le met plus : avec le relais, ça ne change rien). L'adresse donnée est l'IP publique de l'hôte vue par le serveur, ou son IP locale si les deux joueurs ont la même IP publique (même réseau).
    Le serveur donne aussi aux deux un GUID de partie (`session`) : l'app lance aussitôt `launch.sh lobby`, qui ouvre le jeu chez l'hôte dans une partie créée avec ce GUID, et chez l'autre connecté à cette partie à l'adresse de l'hôte. Plus de menus à traverser.
 6. Après la partie, chacun déclare `win` ou `loss`. Si les deux déclarations concordent, le classement change (Elo, K = 32) ; sinon la partie est contestée et ne compte pas. Les déclarations restent possibles 6 h, même après une reconnexion.
 
@@ -48,7 +48,7 @@ TCP, port 7480 par défaut. Un objet JSON par ligne (`\n`) dans chaque sens, cha
 | `left` | | sorti de la file |
 | `match_found` | `match`, `game`, `opponent` (`{name, rating}`), `timeout` (s) | partie trouvée, à accepter |
 | `match_cancelled` | `match`, `reason` | `declined`, `timeout` (pour soi) ; `opponent_declined`, `opponent_timeout`, `opponent_disconnected` (suivi de `queued`) |
-| `match_ready` | `match`, `game`, `role` (`host` / `join`), `host_ip`, `session` (GUID `{…}`), `opponent` | les deux ont accepté |
+| `match_ready` | `match`, `game`, `role` (`host` / `join`), `host_ip`, `session` (GUID `{…}`), `relay` (port, 0 = pas de relais), `peer` (1 = hôte, 2 = l'autre), `opponent` | les deux ont accepté |
 | `result_pending` | `match` | résultat reçu, en attente de l'adversaire |
 | `rated` | `match`, `game`, `rating`, `delta`, `ratings` | partie classée |
 | `disputed` | `match`, `message` | déclarations contradictoires, partie non classée |
@@ -56,6 +56,10 @@ TCP, port 7480 par défaut. Un objet JSON par ligne (`\n`) dans chaque sens, cha
 | `error` | `message`, `reason` (facultatif) | avec `reason` (`version`, `bad_name`, `name_taken`), le serveur ferme la connexion |
 
 Pseudo : 2 à 16 caractères `A-Z a-z 0-9 _ -`, sans tenir compte de la casse.
+
+## Relais du jeu
+
+TCP, port `relay` de `match_ready`, sur le même hôte que le serveur. Le fournisseur `aosrelay.dll` envoie une ligne `AOSR1 <session> <peer>\n` et reçoit `OK\n` (ou `ERR …`). Ensuite, dans les deux sens, des trames `[longueur u32 little-endian][pair u8][données]` : à l'envoi, le pair de destination (0 = tous les autres) ; à la réception, le pair d'origine. Les données sont les messages DirectPlay, précédés de l'en-tête du fournisseur (`AOSR` + pair d'origine, 8 octets). Le serveur garde ce qui arrive pour un pair pas encore connecté (1 Mo au plus), et compte le trafic de chacun (base du futur résultat automatique).
 
 ## Réseau du jeu (DirectPlay)
 

@@ -33,6 +33,8 @@ final class SoloQModel {
         let isHost: Bool
         let hostIP: String
         let session: String     // GUID de la partie DirectPlay (lancement par le lobby)
+        let relay: String?      // « hôte:port » du relais du jeu (nil : connexion directe)
+        let peer: Int
         var reported: String?   // "win" / "loss" une fois déclaré
     }
 
@@ -45,7 +47,6 @@ final class SoloQModel {
     var playerName: String { didSet { defaults.set(playerName, forKey: "soloq.name") } }
     var serverAddress: String { didSet { defaults.set(serverAddress, forKey: "soloq.server") } }
     var gameID: String { didSet { defaults.set(gameID, forKey: "soloq.game") } }
-    var canHost: Bool { didSet { defaults.set(canHost, forKey: "soloq.host") } }
 
     var ratings: [String: SoloQRecord] = [:]
     var online = 0
@@ -65,7 +66,6 @@ final class SoloQModel {
         playerName = defaults.string(forKey: "soloq.name") ?? ""
         serverAddress = defaults.string(forKey: "soloq.server") ?? Self.defaultServer
         gameID = defaults.string(forKey: "soloq.game") ?? "aoe1-ror"
-        canHost = defaults.bool(forKey: "soloq.host")
     }
 
     var record: SoloQRecord {
@@ -160,7 +160,7 @@ final class SoloQModel {
         guard phase == .lobby else { return }
         var m = SoloQMessage(type: "queue")
         m.game = gameID
-        m.hostOk = canHost
+        m.hostOk = false  // le relais rend l'hôte indifférent
         connection?.send(m)
         lastResult = nil
     }
@@ -239,7 +239,9 @@ final class SoloQModel {
             guard let id = m.match, let opp = m.opponent else { return }
             match = CurrentMatch(id: id, game: m.game ?? gameID, opponent: opp,
                                  isHost: m.role == "host", hostIP: m.hostIp ?? "",
-                                 session: m.session ?? "")
+                                 session: m.session ?? "",
+                                 relay: (m.relay ?? 0) > 0 ? "\(Self.parse(serverAddress).0):\(m.relay!)" : nil,
+                                 peer: m.peer ?? (m.role == "host" ? 1 : 2))
             found = nil
             queuedSince = nil
             phase = .inMatch

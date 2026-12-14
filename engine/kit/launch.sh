@@ -2,9 +2,11 @@
 # Age of Silicon — lance un jeu sur le moteur.
 #
 #   launch.sh play <id> <dossier du jeu> [arguments du jeu…]
-#   launch.sh lobby <id> <dossier du jeu> host|join <guid de la partie> <pseudo> [ip de l'hôte]
+#   launch.sh lobby <id> <dossier du jeu> host|join <guid de la partie> <pseudo> [ip de l'hôte|-] [relais hôte:port] [pair]
 #                                 lance le jeu directement dans une partie
-#                                 multijoueur TCP/IP (lobby DirectPlay, soloQ)
+#                                 multijoueur (lobby DirectPlay, soloQ) : par le
+#                                 relais si on le donne (pair 1 = hôte, 2 = l'autre),
+#                                 sinon en TCP/IP direct vers l'IP de l'hôte
 #   launch.sh stop                arrête tout ce qui tourne dans le préfixe
 #   launch.sh display-modes       modes d'affichage, une ligne id|libellé
 #
@@ -63,17 +65,22 @@ stop)
   ;;
 display-modes) display_modes; exit 0 ;;
 play|lobby) ;;
-*) die "usage : launch.sh play <id> <dossier du jeu> [arguments…] | lobby <id> <dossier> host|join <guid> <pseudo> [ip] | stop | display-modes" ;;
+*) die "usage : launch.sh play <id> <dossier du jeu> [arguments…] | lobby <id> <dossier> host|join <guid> <pseudo> [ip|-] [relais pair] | stop | display-modes" ;;
 esac
 
 mode=$1; id=${2:-}; folder=${3:-}
 shift 3 2>/dev/null || shift $#
 if [ "$mode" = lobby ]; then
-  role=${1:-}; session=${2:-}; player=${3:-}; host_ip=${4:-}
+  role=${1:-}; session=${2:-}; player=${3:-}; host_ip=${4:--}; relay=${5:-}; relay_peer=${6:-}
   [ "$role" = host ] || [ "$role" = join ] || die "lobby : rôle host ou join attendu"
   [[ "$session" =~ ^\{[0-9A-Fa-f-]{36}\}$ ]] || die "lobby : GUID de partie invalide"
   [[ "$player" =~ ^[A-Za-z0-9_-]{1,16}$ ]] || die "lobby : pseudo invalide"
-  [ "$role" = host ] || [[ "$host_ip" =~ ^[0-9.]+$ ]] || die "lobby : IP de l'hôte manquante"
+  if [ -n "$relay" ]; then
+    [[ "$relay" =~ ^[A-Za-z0-9.:-]+:[0-9]+$ ]] || die "lobby : relais invalide (hôte:port)"
+    [ "$relay_peer" = 1 ] || [ "$relay_peer" = 2 ] || die "lobby : pair du relais invalide"
+  else
+    [ "$role" = host ] || [[ "$host_ip" =~ ^[0-9.]+$ ]] || die "lobby : IP de l'hôte manquante"
+  fi
   set --
 fi
 [ -n "$id" ] && game_field "$id" 1 > /dev/null || die "jeu inconnu : ${id:-(aucun)} (voir games.sh list)"
@@ -156,6 +163,12 @@ if [ "$mode" = lobby ]; then
   lobby_exe="$kit/tools/aos-lobby.exe"
   [ -f "$lobby_exe" ] || die "aos-lobby.exe absent du kit (engine/make-kit.sh, il faut mingw-w64)"
   directplay_installed || install_directplay
+  if [ -n "$relay" ]; then
+    install_relay_sp "$kit/tools/aosrelay.dll"
+    export AOS_RELAY="$relay" AOS_RELAY_SESSION="$session" AOS_RELAY_PEER="$relay_peer" AOS_LOBBY_SP="$relay_sp_guid"
+  else
+    unset AOS_RELAY AOS_RELAY_SESSION AOS_RELAY_PEER AOS_LOBBY_SP
+  fi
   winpath() { printf 'Z:%s' "${1//\//\\}"; }
   # Identifiant DirectPlay du jeu pour le lobby (le même chez les deux joueurs).
   case "$id" in
@@ -166,7 +179,7 @@ if [ "$mode" = lobby ]; then
   esac
   app_guid=${LOBBY_APP_GUID:-$app_guid}
   cmd+=("$(winpath "$lobby_exe")" "$role" "$(winpath "$exe")" "$app_guid" "$session" "$player")
-  [ "$role" = join ] && cmd+=("$host_ip")
+  [ "$role" = join ] && [ "$host_ip" != - ] && cmd+=("$host_ip")
 else
   cmd+=("$exe" "$@")
 fi

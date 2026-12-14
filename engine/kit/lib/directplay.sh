@@ -73,3 +73,21 @@ install_directplay() {
   date '+%Y-%m-%d' > "$(dp_marker)"
   step "DirectPlay installé"
 }
+
+# Fournisseur DirectPlay « relais » (engine/tools/aosrelay) : le trafic du jeu
+# passe par le relais du serveur soloQ, sans port à ouvrir chez les joueurs.
+relay_sp_guid="{5A0E0E11-7C1F-4B47-9C2A-0A0E5111C0FF}"
+
+install_relay_sp() {  # install_relay_sp <aosrelay.dll>
+  local dll=$1 sysdir key
+  [ -f "$dll" ] || die "aosrelay.dll absent du kit (engine/make-kit.sh, il faut mingw-w64)"
+  sysdir=$(dp_sysdir)
+  cmp -s "$dll" "$sysdir/aosrelay.dll" || cp -f "$dll" "$sysdir/aosrelay.dll"
+  grep -q "$relay_sp_guid" "$prefix/system.reg" 2>/dev/null && return 0
+  key='HKLM\Software\Microsoft\DirectPlay\Service Providers\Age of Silicon Relay'
+  "$wine_loader" reg add "$key" /v Guid /d "$relay_sp_guid" /f /reg:32 > /dev/null 2>&1
+  "$wine_loader" reg add "$key" /v Path /d aosrelay.dll /f /reg:32 > /dev/null 2>&1
+  "$wine_loader" reg add "$key" /v dwReserved1 /t REG_DWORD /d 0 /f /reg:32 > /dev/null 2>&1
+  "$wine_loader" reg add "$key" /v dwReserved2 /t REG_DWORD /d 0 /f /reg:32 > /dev/null 2>&1
+  "$wineserver" -w 2>/dev/null
+}

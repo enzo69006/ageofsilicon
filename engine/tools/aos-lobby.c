@@ -7,6 +7,10 @@
  *   aos-lobby.exe host <exe Windows> <guid du jeu> <guid de la partie> <pseudo>
  *   aos-lobby.exe join <exe Windows> <guid du jeu> <guid de la partie> <pseudo> <ip de l'hôte>
  *
+ * Avec AOS_LOBBY_SP={GUID} dans l'environnement, la partie passe par ce
+ * fournisseur DirectPlay au lieu de TCP/IP (aosrelay.dll : le relais soloQ) ;
+ * l'adresse de l'hôte ne sert alors pas.
+ *
  * Revient quand le jeu se ferme. Programme Windows 32 bits (Wine), compilé par
  * engine/make-kit.sh avec i686-w64-mingw32-gcc. Il faut le DirectPlay de
  * Microsoft dans le préfixe (setup-prefix.sh directplay) : celui de Wine ne
@@ -42,7 +46,8 @@ int main(int argc, char **argv)
     DPSESSIONDESC2 session;
     DPNAME player;
     DPLCONNECTION conn;
-    GUID appGuid, sessionGuid;
+    GUID appGuid, sessionGuid, spGuid = DPSPGUID_TCPIP;
+    char spEnv[64];
     char path[MAX_PATH], file[MAX_PATH], *slash;
     char address[256];
     DWORD addressSize = sizeof(address), appID = 0;
@@ -51,13 +56,16 @@ int main(int argc, char **argv)
     HRESULT hr;
     HANDLE proc;
 
-    if (argc < 6 || (strcmp(argv[1], "host") && strcmp(argv[1], "join")) ||
-        (!strcmp(argv[1], "join") && argc < 7)) {
+    if (argc < 6 || (strcmp(argv[1], "host") && strcmp(argv[1], "join"))) {
         printf("ERROR: usage : aos-lobby.exe host|join <exe> <guid jeu> <guid partie> <pseudo> [ip]\n");
         return 2;
     }
     host = !strcmp(argv[1], "host");
-    ip = host ? "" : argv[6];
+    if (GetEnvironmentVariableA("AOS_LOBBY_SP", spEnv, sizeof(spEnv)) && !parse_guid(spEnv, &spGuid)) {
+        printf("ERROR: AOS_LOBBY_SP invalide\n");
+        return 2;
+    }
+    ip = host || argc < 7 ? "" : argv[6];
     if (!parse_guid(argv[3], &appGuid) || !parse_guid(argv[4], &sessionGuid)) {
         printf("ERROR: GUID invalide\n");
         return 2;
@@ -87,7 +95,7 @@ int main(int argc, char **argv)
     if (FAILED(hr)) return fail("enregistrement du jeu auprès de DirectPlay", hr);
 
     /* adresse TCP/IP : vide pour l'hôte, IP de l'hôte pour celui qui rejoint */
-    hr = IDirectPlayLobby_CreateAddress(lobby, &DPSPGUID_TCPIP, &DPAID_INet,
+    hr = IDirectPlayLobby_CreateAddress(lobby, &spGuid, &DPAID_INet,
                                         (LPVOID)ip, (DWORD)strlen(ip) + 1, address, &addressSize);
     if (FAILED(hr)) return fail("adresse TCP/IP", hr);
 
@@ -109,7 +117,7 @@ int main(int argc, char **argv)
     conn.dwFlags = host ? DPLCONNECTION_CREATESESSION : DPLCONNECTION_JOINSESSION;
     conn.lpSessionDesc = &session;
     conn.lpPlayerName = &player;
-    conn.guidSP = DPSPGUID_TCPIP;
+    conn.guidSP = spGuid;
     conn.lpAddress = address;
     conn.dwAddressSize = addressSize;
 
