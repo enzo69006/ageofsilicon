@@ -123,8 +123,10 @@ func (s *Server) handleRelay(conn net.Conn) {
 		me.conn = nil
 		me.left = s.now()
 	}
+	sent, since := me.bytesIn, me.connected
 	s.mu.Unlock()
-	log.Printf("relais %s : pair %d parti", f[1], peer)
+	log.Printf("relais %s : pair %d parti après %s, %d octets envoyés", f[1], peer,
+		time.Since(since).Round(time.Second), sent)
 }
 
 // attachRelay inscrit la connexion du pair dans la partie prête de ce GUID.

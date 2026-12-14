@@ -166,6 +166,8 @@ if [ "$mode" = lobby ]; then
   if [ -n "$relay" ]; then
     install_relay_sp "$kit/tools/aosrelay.dll"
     export AOS_RELAY="$relay" AOS_RELAY_SESSION="$session" AOS_RELAY_PEER="$relay_peer" AOS_LOBBY_SP="$relay_sp_guid"
+    # journal du fournisseur (erreurs ; trace détaillée avec AOS_RELAY_TRACE=1)
+    export AOS_RELAY_LOG="Z:${home//\//\\}\\logs\\relay.log"
   else
     unset AOS_RELAY AOS_RELAY_SESSION AOS_RELAY_PEER AOS_LOBBY_SP
   fi

@@ -15,6 +15,8 @@
  *   AOS_RELAY          hôte:port du relais
  *   AOS_RELAY_SESSION  GUID de la partie ({…}, donné par le serveur)
  *   AOS_RELAY_PEER     1 ou 2
+ *   AOS_RELAY_LOG      fichier journal (chemin Windows ; erreurs, et trace
+ *                      détaillée si AOS_RELAY_TRACE est posé)
  *
  * Protocole avec le relais (docs/SOLOQ.md) : une ligne
  * « AOSR1 <session> <pair>\n », réponse « OK\n », puis des trames
@@ -56,27 +58,36 @@ static HANDLE recvThread;
 static DWORD myPeer, nameServerPeer;
 static volatile LONG stopping;
 
+static void vlog(const char *fmt, va_list ap)
+{
+    char path[MAX_PATH];
+    SYSTEMTIME t;
+    FILE *f = NULL;
+    if (GetEnvironmentVariableA("AOS_RELAY_LOG", path, sizeof(path))) f = fopen(path, "a");
+    if (!f) f = stderr;
+    GetLocalTime(&t);
+    fprintf(f, "%02d:%02d:%02d.%03d aosrelay[%lu]: ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds,
+            GetCurrentProcessId());
+    vfprintf(f, fmt, ap);
+    fputc('\n', f);
+    if (f != stderr) fclose(f); else fflush(f);
+}
+
 static void trace(const char *fmt, ...)
 {
     va_list ap;
-    if (!getenv("AOS_RELAY_TRACE")) return;
-    fprintf(stderr, "aosrelay: ");
+    if (!GetEnvironmentVariableA("AOS_RELAY_TRACE", NULL, 0)) return;
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    vlog(fmt, ap);
     va_end(ap);
-    fputc('\n', stderr);
-    fflush(stderr);
 }
 
 static void error(const char *fmt, ...)
 {
     va_list ap;
-    fprintf(stderr, "aosrelay: ");
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    vlog(fmt, ap);
     va_end(ap);
-    fputc('\n', stderr);
-    fflush(stderr);
 }
 
 static BOOL send_all(const char *buf, int len)
