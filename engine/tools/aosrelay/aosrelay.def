@@ -1,0 +1,4 @@
+LIBRARY aosrelay.dll
+EXPORTS
+    SPInit = SPInit@4
+    gdwDPlaySPRefCount DATA

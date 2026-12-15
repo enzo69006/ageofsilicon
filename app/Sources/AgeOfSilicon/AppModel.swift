@@ -150,6 +150,19 @@ final class AppModel {
         run("launch.sh", ["play", game.id, folder.path], title: "Starting \(game.name)")
     }
 
+    /// Lance le jeu directement dans une partie multijoueur TCP/IP (soloQ) :
+    /// `launch.sh lobby`, qui passe par le lobby DirectPlay.
+    /// Avec `relay` (« hôte:port »), le trafic du jeu passe par le relais du
+    /// serveur soloQ (aucun port à ouvrir) ; sinon connexion directe à hostIP.
+    func playLobby(_ game: Game, host: Bool, session: String, player: String, hostIP: String,
+                   relay: String? = nil, peer: Int = 1) {
+        guard let folder = folder(for: game) else { chooseFolder(for: game); return }
+        var args = ["lobby", game.id, folder.path, host ? "host" : "join", session, player,
+                    host || hostIP.isEmpty ? "-" : hostIP]
+        if let relay { args += [relay, String(peer)] }
+        run("launch.sh", args, title: host ? "Creating the match in \(game.name)" : "Joining the match in \(game.name)")
+    }
+
     func stop() {
         running?.terminate()
         run("launch.sh", ["stop"], title: "Stopping")
@@ -175,6 +188,6 @@ final class AppModel {
             if status != 0 && self.error == nil { self.error = "\(script) stopped (code \(status))" }
             done?(status)
         })
-        if script != "launch.sh" || args.first == "play" { running = p }
+        if script != "launch.sh" || args.first == "play" || args.first == "lobby" { running = p }
     }
 }

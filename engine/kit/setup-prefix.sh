@@ -4,10 +4,12 @@
 #   setup-prefix.sh init      crée le préfixe s'il n'existe pas, et le règle
 #   setup-prefix.sh update    met le préfixe à jour pour le moteur installé
 #   setup-prefix.sh reset     supprime le préfixe (les dossiers des jeux ne sont pas touchés)
+#   setup-prefix.sh directplay  installe le DirectPlay de Microsoft (multijoueur)
 #
 # Repris de Siliconium (kit/setup-prefix.sh, MIT), sans Plutonium.
 set -uo pipefail
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+. "$kit/lib/directplay.sh"
 engine_installed || die "installez d'abord le moteur"
 wine_env
 
@@ -53,6 +55,10 @@ update)
   configure_prefix
   step "Préfixe prêt"
   ;;
+directplay)
+  init_prefix
+  install_directplay
+  ;;
 reset)
   "$wineserver" -k 2>/dev/null
   step "Suppression du préfixe"
@@ -60,6 +66,6 @@ reset)
   step "Préfixe supprimé"
   ;;
 *)
-  die "usage : setup-prefix.sh init | update | reset"
+  die "usage : setup-prefix.sh init | update | reset | directplay"
   ;;
 esac

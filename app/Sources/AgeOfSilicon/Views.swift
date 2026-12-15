@@ -46,21 +46,34 @@ struct GameArt {
 
 // MARK: - Fenêtre
 
+/// Page affichée dans la fenêtre.
+enum Page {
+    case games
+    case soloQ
+}
+
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @Environment(SoloQModel.self) private var soloQ
+    @State private var page = Page.games
     @State private var showLog = false
 
     var body: some View {
         HStack(spacing: 0) {
-            SideBar(showLog: $showLog)
+            SideBar(page: $page, showLog: $showLog)
             VStack(spacing: 0) {
                 TopBar()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 32) {
-                        Header()
-                        GamesSection()
-                        if let game = model.games.first(where: { $0.id == model.selection }) {
-                            GamePanel(game: game)
+                        switch page {
+                        case .games:
+                            Header()
+                            GamesSection()
+                            if let game = model.games.first(where: { $0.id == model.selection }) {
+                                GamePanel(game: game)
+                            }
+                        case .soloQ:
+                            SoloQView()
                         }
                         if showLog { LogView() }
                     }
@@ -74,6 +87,17 @@ struct ContentView: View {
         }
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
+        .onChange(of: soloQ.phase) { _, phase in
+            if phase == .found { page = .soloQ }   // partie trouvée : on l'affiche
+        }
+        .onChange(of: soloQ.match?.id) { _, id in
+            // partie acceptée par les deux : le jeu s'ouvre directement dans la partie
+            guard id != nil, let m = soloQ.match, !m.session.isEmpty,
+                  let game = model.games.first(where: { $0.id == m.game }),
+                  model.engineInstalled, !model.isBusy, model.folder(for: game) != nil else { return }
+            model.playLobby(game, host: m.isHost, session: m.session, player: soloQ.playerName,
+                            hostIP: m.hostIP, relay: m.relay, peer: m.peer)
+        }
         .alert("Error", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) { model.error = nil }
         } message: {
@@ -83,6 +107,8 @@ struct ContentView: View {
 }
 
 struct SideBar: View {
+    @Environment(SoloQModel.self) private var soloQ
+    @Binding var page: Page
     @Binding var showLog: Bool
 
     var body: some View {
@@ -92,7 +118,17 @@ struct SideBar: View {
                 Circle().fill(Theme.online).frame(width: 8, height: 8).offset(x: 2, y: 2)
             }
             .padding(.top, 44)
-            SideIcon(symbol: "house", active: !showLog) { showLog = false }
+            SideIcon(symbol: "house", active: page == .games) { page = .games }
+                .help("Games")
+            SideIcon(symbol: "person.2", active: page == .soloQ) { page = .soloQ }
+                .help("SoloQ: ranked 1v1")
+                .overlay(alignment: .topTrailing) {
+                    // en file ou partie trouvée : visible depuis les autres pages
+                    if soloQ.phase == .searching || soloQ.phase == .found || soloQ.phase == .inMatch {
+                        Circle().fill(soloQ.phase == .searching ? Theme.accent : Theme.online)
+                            .frame(width: 7, height: 7).offset(x: -6, y: 6)
+                    }
+                }
             SideIcon(symbol: "list.bullet.rectangle", active: showLog) { showLog.toggle() }
                 .help("Engine log")
             Spacer()
