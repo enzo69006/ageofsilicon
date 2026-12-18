@@ -1,12 +1,12 @@
 import SwiftUI
 
-// MARK: - Thème (sombre, accent doré)
+// MARK: - Thème (sombre façon macOS, accent doré)
 
 enum Theme {
-    static let background = Color(red: 0.067, green: 0.067, blue: 0.071)
-    static let sidebar = Color(red: 0.047, green: 0.047, blue: 0.051)
-    static let panel = Color(red: 0.106, green: 0.106, blue: 0.114)
-    static let panelHover = Color(red: 0.137, green: 0.137, blue: 0.145)
+    static let background = Color(red: 0.110, green: 0.110, blue: 0.118)   // #1c1c1e
+    static let sidebar = Color(red: 0.165, green: 0.165, blue: 0.176)      // #2a2a2d
+    static let panel = Color(red: 0.165, green: 0.165, blue: 0.176)
+    static let panelHover = Color(red: 0.200, green: 0.200, blue: 0.212)
     static let stroke = Color.white.opacity(0.07)
     static let accent = Color(red: 0.96, green: 0.71, blue: 0.20)
     static let textSecondary = Color.white.opacity(0.55)
@@ -44,45 +44,41 @@ struct GameArt {
     }
 }
 
-// MARK: - Fenêtre
+// MARK: - Fenêtre : bibliothèque à gauche, détail à droite
 
-/// Page affichée dans la fenêtre.
-enum Page {
-    case games
+/// Ce qu'affiche la partie droite de la fenêtre.
+enum Page: Equatable {
+    case game      // fiche du jeu sélectionné dans la bibliothèque
     case soloQ
 }
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(SoloQModel.self) private var soloQ
-    @State private var page = Page.games
-    @State private var showLog = false
+    @State private var page = Page.game
 
     var body: some View {
         HStack(spacing: 0) {
-            SideBar(page: $page, showLog: $showLog)
-            VStack(spacing: 0) {
-                TopBar()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 32) {
-                        switch page {
-                        case .games:
-                            Header()
-                            GamesSection()
-                            if let game = model.games.first(where: { $0.id == model.selection }) {
-                                GamePanel(game: game)
-                            }
-                        case .soloQ:
-                            SoloQView()
-                        }
-                        if showLog { LogView() }
+            LibrarySidebar(page: $page)
+            Group {
+                switch page {
+                case .game:
+                    if let game = model.games.first(where: { $0.id == model.selection }) {
+                        GameDetail(game: game)
+                    } else {
+                        EmptyLibrary()
                     }
-                    .padding(.horizontal, 32)
-                    .padding(.vertical, 28)
-                    .frame(maxWidth: 1100, alignment: .leading)
-                    .frame(maxWidth: .infinity)
+                case .soloQ:
+                    ScrollView {
+                        SoloQView()
+                            .padding(.horizontal, 48)
+                            .padding(.vertical, 40)
+                            .frame(maxWidth: 980, alignment: .leading)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.background)
         }
         .foregroundStyle(.white)
@@ -106,98 +102,356 @@ struct ContentView: View {
     }
 }
 
-struct SideBar: View {
+/// Nom court d'un jeu (sans « Age of Empires II: » devant les extensions).
+func shortName(_ game: Game) -> String {
+    let s = game.name.replacingOccurrences(of: "Age of Empires II: ", with: "")
+                     .replacingOccurrences(of: "Age of Empires: ", with: "")
+    return s.isEmpty ? game.name : s
+}
+
+// MARK: - Barre latérale
+
+struct LibrarySidebar: View {
+    @Environment(AppModel.self) private var model
     @Environment(SoloQModel.self) private var soloQ
     @Binding var page: Page
-    @Binding var showLog: Bool
 
     var body: some View {
-        VStack(spacing: 22) {
-            ZStack(alignment: .bottomTrailing) {
-                Circle().stroke(Theme.accent, lineWidth: 2.5).frame(width: 34, height: 34)
-                Circle().fill(Theme.online).frame(width: 8, height: 8).offset(x: 2, y: 2)
-            }
-            .padding(.top, 44)
-            SideIcon(symbol: "house", active: page == .games) { page = .games }
-                .help("Games")
-            SideIcon(symbol: "person.2", active: page == .soloQ) { page = .soloQ }
-                .help("SoloQ: ranked 1v1")
-                .overlay(alignment: .topTrailing) {
-                    // en file ou partie trouvée : visible depuis les autres pages
-                    if soloQ.phase == .searching || soloQ.phase == .found || soloQ.phase == .inMatch {
-                        Circle().fill(soloQ.phase == .searching ? Theme.accent : Theme.online)
-                            .frame(width: 7, height: 7).offset(x: -6, y: 6)
-                    }
+        VStack(alignment: .leading, spacing: 2) {
+            SectionLabel(text: "Library")
+            ForEach(model.games) { game in
+                SidebarRow(selected: page == .game && model.selection == game.id) {
+                    model.selection = game.id
+                    page = .game
+                } icon: {
+                    GameThumb(game: game, size: 34)
+                } title: {
+                    Text(shortName(game))
+                } subtitle: {
+                    Text(model.folder(for: game) != nil ? "Ready" : "Folder needed")
                 }
-            SideIcon(symbol: "list.bullet.rectangle", active: showLog) { showLog.toggle() }
-                .help("Engine log")
+            }
+            SectionLabel(text: "Online").padding(.top, 18)
+            SidebarRow(selected: page == .soloQ) {
+                page = .soloQ
+            } icon: {
+                Image(systemName: "trophy")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 34, height: 34)
+                    .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
+            } title: {
+                Text("Ranked 1v1")
+            } subtitle: {
+                SoloQStatusLine()
+            }
             Spacer()
+            EngineFooter()
         }
-        .frame(width: 64)
-        .frame(maxHeight: .infinity)
+        .padding(.horizontal, 12)
+        .padding(.top, 44)       // place des boutons de fenêtre (barre de titre cachée)
+        .padding(.bottom, 12)
+        .frame(width: 260)
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.sidebar)
         .overlay(alignment: .trailing) { Rectangle().fill(Theme.stroke).frame(width: 1) }
     }
 }
 
-struct SideIcon: View {
-    let symbol: String
-    let active: Bool
-    let action: () -> Void
+struct SectionLabel: View {
+    let text: String
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(active ? Theme.accent : Theme.textTertiary)
-                .frame(width: 40, height: 36)
-                .overlay(alignment: .leading) {
-                    if active {
-                        RoundedRectangle(cornerRadius: 2).fill(Theme.accent)
-                            .frame(width: 3, height: 18).offset(x: -12)
-                    }
-                }
-        }
-        .buttonStyle(.plain)
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Theme.textSecondary)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 6)
     }
 }
 
-struct TopBar: View {
+struct SidebarRow<Icon: View, Title: View, Subtitle: View>: View {
+    let selected: Bool
+    let action: () -> Void
+    @ViewBuilder let icon: Icon
+    @ViewBuilder let title: Title
+    @ViewBuilder let subtitle: Subtitle
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                icon
+                VStack(alignment: .leading, spacing: 2) {
+                    title.font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    subtitle.font(.system(size: 11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 52)
+            .background(selected ? Color.white.opacity(0.10) : hover ? Color.white.opacity(0.05) : .clear,
+                        in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+}
+
+/// Vignette d'un jeu : son écran-titre si le moteur l'a trouvé, sinon ses couleurs et son code.
+struct GameThumb: View {
+    @Environment(AppModel.self) private var model
+    let game: Game
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            if let cover = model.covers[game.id] {
+                Color.black.overlay(Image(nsImage: cover).resizable().scaledToFill())
+            } else {
+                GameIllustration(id: game.id)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.2))
+    }
+}
+
+/// État de la soloQ en une ligne, visible depuis n'importe quelle page.
+struct SoloQStatusLine: View {
+    @Environment(SoloQModel.self) private var soloQ
+
+    var body: some View {
+        switch soloQ.phase {
+        case .offline: Text("Not connected")
+        case .connecting: Text("Connecting…")
+        case .lobby: Text("Rating \(soloQ.record.rating) · \(soloQ.online) online")
+        case .searching:
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                Text("In queue \(SoloQSearching.clock(ctx.date.timeIntervalSince(soloQ.queuedSince ?? ctx.date)))")
+                    .foregroundStyle(Theme.accent)
+            }
+        case .found: Text("Match found!").foregroundStyle(Theme.online)
+        case .inMatch: Text("In a match").foregroundStyle(Theme.online)
+        }
+    }
+}
+
+/// Bas de la barre latérale : progression du moteur, état du moteur.
+struct EngineFooter: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text("AGE OF SILICON")
-                .font(.system(size: 12, weight: .bold))
-                .tracking(2.5)
-                .foregroundStyle(Theme.accent)
-            Tag(text: "APPLE SILICON", filled: false)
-            Spacer()
+        VStack(alignment: .leading, spacing: 8) {
             if let p = model.progress {
-                ProgressView().controlSize(.small).tint(Theme.accent)
-                Text(p).font(.system(size: 12)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small).tint(Theme.accent)
+                    Text(p).font(.system(size: 11)).foregroundStyle(Theme.textSecondary).lineLimit(2)
+                }
             }
             Button {
                 model.installEngine()
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Circle().fill(model.engineInstalled ? Theme.online : .orange).frame(width: 7, height: 7)
-                    Text(model.engineInstalled ? "Engine installed" : "Install engine")
-                        .font(.system(size: 12, weight: .medium))
+                    Text(model.engineInstalled ? "Engine ready · Apple Silicon" : "Install the engine…")
+                        .font(.system(size: 11, weight: model.engineInstalled ? .regular : .semibold))
+                        .foregroundStyle(model.engineInstalled ? Theme.textSecondary : .white)
+                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Theme.panel, in: Capsule())
-                .overlay(Capsule().stroke(Theme.stroke))
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(model.isBusy)
             .help(model.engineInstalled ? "Reinstall the engine from an archive" : "Install the engine")
         }
-        .padding(.horizontal, 32)
-        .frame(height: 56)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.stroke).frame(height: 1) }
+        .padding(10)
     }
 }
+
+struct EmptyLibrary: View {
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "square.stack").font(.system(size: 34)).foregroundStyle(Theme.textTertiary)
+            Text("No games").font(.system(size: 17, weight: .semibold))
+            Text("The engine's game catalog is empty or missing. Install the engine first.")
+                .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
+        }
+    }
+}
+
+// MARK: - Fiche du jeu sélectionné
+
+struct GameDetail: View {
+    @Environment(AppModel.self) private var model
+    let game: Game
+    @State private var showAdvanced = false
+
+    var body: some View {
+        let ready = model.folder(for: game) != nil
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                GameHero(game: game)
+                HStack(alignment: .bottom, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("\(GameArt.of(game.id).year) · \(ready ? "Ready to play" : "Choose the game folder to play")")
+                            .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                        Text(game.name).font(.system(size: 34, weight: .bold)).tracking(-0.5)
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                    if model.isBusy {
+                        Button("Stop") { model.stop() }.buttonStyle(GhostButton())
+                    }
+                    if ready {
+                        Button { model.play(game) } label: { Label("Play", systemImage: "play.fill") }
+                            .buttonStyle(CapsuleButton())
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(!model.engineInstalled || model.isBusy)
+                    } else {
+                        Button { model.chooseFolder(for: game) } label: { Label("Choose folder…", systemImage: "folder") }
+                            .buttonStyle(CapsuleButton())
+                            .keyboardShortcut(.defaultAction)
+                    }
+                }
+                VStack(alignment: .trailing, spacing: 8) {
+                    SettingsGroup(game: game, showAdvanced: $showAdvanced)
+                    Text("Settings apply the next time the game starts")
+                        .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                }
+                if showAdvanced { LogView() }
+            }
+            .padding(.horizontal, 48)
+            .padding(.vertical, 40)
+            .frame(maxWidth: 980, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Grande image du jeu : écran-titre extrait par le moteur (covers.sh), sinon ses couleurs.
+struct GameHero: View {
+    @Environment(AppModel.self) private var model
+    let game: Game
+
+    var body: some View {
+        ZStack {
+            if let cover = model.covers[game.id] {
+                Color.black.overlay(Image(nsImage: cover).resizable().scaledToFill())
+            } else {
+                GameIllustration(id: game.id)
+            }
+        }
+        .frame(height: 340)
+        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
+    }
+}
+
+/// Réglages : l'affichage et le son en vue, le reste replié sous « Advanced ».
+struct SettingsGroup: View {
+    @Environment(AppModel.self) private var model
+    let game: Game
+    @Binding var showAdvanced: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SettingRow(label: "Display") {
+                Menu {
+                    ForEach(model.displayModes, id: \.id) { mode in
+                        Button(mode.label) { model.displayMode = mode.id }
+                    }
+                } label: {
+                    Text(model.displayModes.first(where: { $0.id == model.displayMode })?.label ?? model.displayMode)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+            SettingRow(label: "Sound") {
+                Toggle("", isOn: Binding(get: { !model.muted }, set: { model.muted = !$0 }))
+                    .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
+            }
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) { showAdvanced.toggle() }
+            } label: {
+                HStack {
+                    Text("Advanced").foregroundStyle(.white)
+                    Text("renderer, FPS, game folder, log").foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .rotationEffect(.degrees(showAdvanced ? 180 : 0))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                .font(.system(size: 13))
+                .padding(.horizontal, 18)
+                .frame(height: 46)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if showAdvanced {
+                SettingRow(label: "Renderer") {
+                    Picker("", selection: Binding(get: { model.renderer }, set: { model.renderer = $0 })) {
+                        Text("OpenGL").tag("opengl")
+                        Text("Vulkan (DXVK)").tag("d3d9")
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                }
+                SettingRow(label: "FPS counter") {
+                    if model.showFPS && model.renderer != "d3d9" {
+                        Text("Vulkan only").font(.system(size: 12)).foregroundStyle(.orange)
+                    }
+                    Toggle("", isOn: Binding(get: { model.showFPS }, set: { model.showFPS = $0 }))
+                        .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
+                }
+                SettingRow(label: "Game folder") {
+                    Text(model.folder(for: game)?.path ?? "None (\(game.executable))")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1).truncationMode(.middle)
+                        .textSelection(.enabled)
+                    Button("Change…") { model.chooseFolder(for: game) }.buttonStyle(GhostButton())
+                }
+            }
+        }
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+struct SettingRow<Content: View>: View {
+    let label: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text(label).font(.system(size: 13))
+                Spacer(minLength: 16)
+                content
+            }
+            .padding(.horizontal, 18)
+            .frame(height: 46)
+            Rectangle().fill(Theme.stroke).frame(height: 1)
+        }
+    }
+}
+
+struct CapsuleButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 32)
+            .frame(height: 48)
+            .background(Theme.accent.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.35), in: Capsule())
+    }
+}
+
+// MARK: - Éléments communs
 
 struct Tag: View {
     let text: String
@@ -213,33 +467,6 @@ struct Tag: View {
     }
 }
 
-struct Header: View {
-    @Environment(AppModel.self) private var model
-
-    private var configured: Int { model.games.filter { model.folder(for: $0) != nil }.count }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Welcome back").font(.system(size: 30, weight: .bold))
-                    Text("Choose a game and start playing")
-                        .font(.system(size: 14)).foregroundStyle(Theme.textSecondary)
-                }
-                Spacer()
-                HStack(spacing: 0) {
-                    Stat(value: "\(configured)/\(model.games.count)", label: "GAMES READY")
-                    Divider().frame(height: 34).overlay(Theme.stroke)
-                    Stat(value: model.engineInstalled ? "OK" : "—", label: "ENGINE")
-                    Divider().frame(height: 34).overlay(Theme.stroke)
-                    Stat(value: model.muted ? "Off" : "On", label: "SOUND")
-                }
-            }
-            Rectangle().fill(Theme.stroke).frame(height: 1)
-        }
-    }
-}
-
 struct Stat: View {
     let value: String
     let label: String
@@ -250,180 +477,6 @@ struct Stat: View {
             Text(label).font(.system(size: 9, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.textTertiary)
         }
         .frame(minWidth: 96)
-    }
-}
-
-// MARK: - Jeux
-
-struct GamesSection: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Games").font(.system(size: 19, weight: .semibold))
-                Spacer()
-                Text("\(model.games.count) available").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
-            }
-            if model.games.isEmpty {
-                Text("The engine's game catalog is empty or missing.")
-                    .foregroundStyle(Theme.textSecondary)
-            } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 260), spacing: 16)], spacing: 16) {
-                    ForEach(model.games) { game in
-                        GameCard(game: game, selected: model.selection == game.id,
-                                 ready: model.folder(for: game) != nil) {
-                            model.selection = game.id
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-struct GameCard: View {
-    @Environment(AppModel.self) private var model
-    let game: Game
-    let selected: Bool
-    let ready: Bool
-    let action: () -> Void
-    @State private var hover = false
-
-    var body: some View {
-        let art = GameArt.of(game.id)
-        Button(action: action) {
-            ZStack(alignment: .bottomLeading) {
-                if let cover = model.covers[game.id] {
-                    // écran-titre du jeu installé (moteur : covers.sh)
-                    // (en overlay : l'image remplit la carte sans changer sa taille)
-                    Color.black
-                        .overlay(Image(nsImage: cover).resizable().scaledToFill())
-                        .clipped()
-                } else {
-                    LinearGradient(colors: art.colors, startPoint: .topTrailing, endPoint: .bottomLeading)
-                    Image(systemName: art.symbol)
-                        .font(.system(size: 120, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.10))
-                        .rotationEffect(.degrees(-8))
-                        .offset(x: 70, y: -70)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                }
-                LinearGradient(colors: [.clear, .black.opacity(0.92)], startPoint: UnitPoint(x: 0.5, y: 0.35), endPoint: .bottom)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(art.year).font(.system(size: 11, weight: .bold)).tracking(2).foregroundStyle(.white.opacity(0.5))
-                    Text(game.name.replacingOccurrences(of: "Age of Empires II: ", with: "")
-                                  .replacingOccurrences(of: "Age of Empires: ", with: ""))
-                        .font(.system(size: 17, weight: .bold))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    Text(art.code).font(.system(size: 11, weight: .semibold)).tracking(2.5).foregroundStyle(.white.opacity(0.5))
-                    Rectangle().fill(.white.opacity(0.08)).frame(height: 1).padding(.vertical, 8)
-                    HStack {
-                        Circle().fill(ready ? Theme.online : Theme.textTertiary).frame(width: 7, height: 7)
-                        Text(ready ? "Ready" : "Choose folder").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
-                        Spacer()
-                        Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
-                    }
-                }
-                .padding(16)
-            }
-            .frame(height: 250)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10)
-                .stroke(selected ? Theme.accent : Theme.stroke, lineWidth: selected ? 2 : 1))
-            .scaleEffect(hover ? 1.02 : 1)
-            .shadow(color: .black.opacity(hover ? 0.5 : 0), radius: 12, y: 6)
-            .animation(.easeOut(duration: 0.15), value: hover)
-            .contentShape(RoundedRectangle(cornerRadius: 10))
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-    }
-}
-
-// MARK: - Fiche du jeu sélectionné
-
-struct GamePanel: View {
-    @Environment(AppModel.self) private var model
-    let game: Game
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(game.name).font(.system(size: 19, weight: .semibold))
-                Tag(text: GameArt.of(game.id).code, filled: true)
-                Spacer()
-                Text(game.status).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
-            }
-            VStack(spacing: 8) {
-                Row(label: "FOLDER") {
-                    Text(model.folder(for: game)?.path ?? "No folder chosen (\(game.executable))")
-                        .font(.system(size: 13))
-                        .foregroundStyle(model.folder(for: game) == nil ? Theme.textTertiary : .white)
-                        .lineLimit(1).truncationMode(.middle)
-                        .textSelection(.enabled)
-                    Spacer()
-                    Button("Choose…") { model.chooseFolder(for: game) }
-                        .buttonStyle(GhostButton())
-                }
-                Row(label: "DISPLAY") {
-                    Menu {
-                        ForEach(model.displayModes, id: \.id) { mode in
-                            Button(mode.label) { model.displayMode = mode.id }
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(model.displayModes.first(where: { $0.id == model.displayMode })?.label ?? model.displayMode)
-                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 10))
-                        }
-                        .font(.system(size: 13))
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
-                    Spacer()
-                }
-                Row(label: "SOUND") {
-                    Text(model.muted ? "Muted" : "On").font(.system(size: 13))
-                    Spacer()
-                    Toggle("", isOn: Binding(get: { !model.muted }, set: { model.muted = !$0 }))
-                        .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
-                }
-                Row(label: "RENDERER") {
-                    Picker("", selection: Binding(get: { model.renderer }, set: { model.renderer = $0 })) {
-                        Text("OpenGL").tag("opengl")
-                        Text("Vulkan (DXVK)").tag("d3d9")
-                    }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
-                    Spacer()
-                }
-                Row(label: "FPS") {
-                    Text(model.showFPS ? (model.renderer == "d3d9" ? "Counter shown in game (top right)"
-                                                                 : "Counter only works with Vulkan")
-                                       : "Hidden")
-                        .font(.system(size: 13))
-                    Spacer()
-                    Toggle("", isOn: Binding(get: { model.showFPS }, set: { model.showFPS = $0 }))
-                        .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
-                }
-            }
-            HStack(spacing: 12) {
-                Button {
-                    model.play(game)
-                } label: {
-                    Label("PLAY", systemImage: "play.fill")
-                }
-                .buttonStyle(PlayButton())
-                .keyboardShortcut(.defaultAction)
-                .disabled(!model.engineInstalled || model.isBusy)
-                if model.isBusy {
-                    Button("Stop") { model.stop() }.buttonStyle(GhostButton())
-                }
-                Spacer()
-                Text("Settings apply the next time the game starts")
-                    .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
-            }
-        }
     }
 }
 

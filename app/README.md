@@ -13,10 +13,11 @@ Elle ne contient **aucun code du moteur** : elle lance les scripts du kit embarq
 | `Sources/AgeOfSilicon/AgeOfSiliconApp.swift` | point d'entrée |
 | `Sources/AgeOfSilicon/EngineBridge.swift` | lancement des scripts du kit, lecture de leur sortie |
 | `Sources/AgeOfSilicon/AppModel.swift` | état de l'app : catalogue (lu dans `games.sh list`), dossiers des jeux, progression, erreurs |
-| `Sources/AgeOfSilicon/Views.swift` | interface |
+| `Sources/AgeOfSilicon/Views.swift` | interface : bibliothèque des jeux à gauche, fiche du jeu à droite (réglages courants en vue, le reste sous « Advanced ») |
+| `Sources/AgeOfSilicon/GameIllustration.swift` | illustration dessinée d'un jeu, quand le moteur n'a pas d'écran-titre à extraire |
 | `Sources/AgeOfSilicon/SoloQClient.swift` | connexion au serveur soloQ (protocole de [docs/SOLOQ.md](../docs/SOLOQ.md)) |
 | `Sources/AgeOfSilicon/SoloQModel.swift` | état de la soloQ : connexion, file, partie trouvée, résultat |
-| `Sources/AgeOfSilicon/SoloQViews.swift` | page SoloQ (icône à deux personnages dans la barre latérale) |
+| `Sources/AgeOfSilicon/SoloQViews.swift` | page SoloQ (« Ranked 1v1 » dans la barre latérale) |
 | `build-app.sh` | compile l'app, appelle `engine/make-kit.sh` pour le kit, assemble `dist/Age of Silicon.app` |
 
 ## Construire
