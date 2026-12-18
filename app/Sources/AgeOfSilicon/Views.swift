@@ -206,13 +206,11 @@ struct GameThumb: View {
     let size: CGFloat
 
     var body: some View {
-        let art = GameArt.of(game.id)
         ZStack {
             if let cover = model.covers[game.id] {
                 Color.black.overlay(Image(nsImage: cover).resizable().scaledToFill())
             } else {
-                LinearGradient(colors: art.colors, startPoint: .topTrailing, endPoint: .bottomLeading)
-                Text(art.code).font(.system(size: size * 0.29, weight: .bold)).tracking(0.5)
+                GameIllustration(id: game.id)
             }
         }
         .frame(width: size, height: size)
@@ -338,16 +336,11 @@ struct GameHero: View {
     let game: Game
 
     var body: some View {
-        let art = GameArt.of(game.id)
         ZStack {
             if let cover = model.covers[game.id] {
                 Color.black.overlay(Image(nsImage: cover).resizable().scaledToFill())
             } else {
-                LinearGradient(colors: art.colors, startPoint: .topTrailing, endPoint: .bottomLeading)
-                Image(systemName: art.symbol)
-                    .font(.system(size: 150, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.12))
-                    .rotationEffect(.degrees(-8))
+                GameIllustration(id: game.id)
             }
         }
         .frame(height: 340)
